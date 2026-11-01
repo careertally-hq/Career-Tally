@@ -8,3 +8,9 @@
 | C-04 | Past GitHub access 404 in Stouter vs successful GitHub connector read | Stouter PMO history; live connected GitHub | OPEN | Check account-specific integration permissions, do not assume repaired |
 | C-05 | Historical accepted governance vs possible newer approved correction contract | Historical docs; latest approval not fully retrieved | BLOCKED | Confirm authoritative governing revision |
 | C-06 | PR #1 baseline not merged | Career-Tally PR #1 | OPEN | Review and approve before merge; this incremental PR targets PR #1 branch |
+
+## CT1 disposition addendum — 2026-11-01
+
+- C-03: HISTORICAL DATABASE EXECUTION GAP CLOSED *for isolated migration and restore tests only*: PGlite run 41320190255 and native PostgreSQL run 41320190165 succeeded on historical PR #11 head ba97ca586933db0ff51ec0ade9948a3d84eaee08. Production authentication, tenant isolation, and full security remain OPEN and must not be reclassified as passed.
+- C-01, C-02, C-04, C-05 and C-06 remain OPEN/BLOCKED as originally stated; do not edit earlier historical wording in place.
+- CT1 authoritative checkpoint: CT1_BASELINE_RECONCILIATION.md. Overall CT1 CONDITIONAL.
