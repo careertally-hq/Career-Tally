@@ -12,4 +12,4 @@ jobs:
         with:
           persist-credentials: false
       - name: Check non-networked service and contract
-        run: node --test tests/ct4-service.test.mjs tests/ct3-decision.test.mjs
+        run: node --test tests/ct4-service.test.mjs tests/ct4-http.test.mjs tests/ct3-decision.test.mjs
