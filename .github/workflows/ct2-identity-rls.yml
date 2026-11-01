@@ -33,3 +33,14 @@ jobs:
           persist-credentials: false
       - name: Execute identity-bound RLS negative scenarios
         run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/ct2_identity_rls.sql
+      - name: Verify distinct authenticated database identities
+        run: |
+          test "$(PGUSER=ct2_tenant_a PGPASSWORD=synthetic-ct2-a psql -X -At -c 'SELECT count(*) FROM ct2_identity.claim')" = "1"
+          test "$(PGUSER=ct2_tenant_b PGPASSWORD=synthetic-ct2-b psql -X -At -c 'SELECT count(*) FROM ct2_identity.claim')" = "1"
+          test "$(PGUSER=ct2_tenant_a PGPASSWORD=synthetic-ct2-a psql -X -At -c "SELECT count(*) FROM ct2_identity.claim WHERE id='b'")" = "0"
+          test "$(PGUSER=ct2_tenant_a PGPASSWORD=synthetic-ct2-a psql -X -At -c "SELECT count(*) FROM ct2_identity.claim WHERE id='c'")" = "0"
+          test "$(PGUSER=ct2_tenant_a PGPASSWORD=synthetic-ct2-a psql -X -At -c "SELECT count(*) FROM ct2_identity.claim WHERE id='a'")" = "1"
+      - name: Verify spoofed session settings do not change identity
+        run: |
+          test "$(PGUSER=ct2_tenant_b PGPASSWORD=synthetic-ct2-b psql -X -At -c "SELECT set_config('ct2.tenant_id','tenant-a',false); SELECT set_config('ct2.owner_id','owner-a',false); SELECT count(*) FROM ct2_identity.claim WHERE id='a'" | tail -1)" = "0"
+
