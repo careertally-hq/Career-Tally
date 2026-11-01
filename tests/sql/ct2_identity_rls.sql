@@ -1,8 +1,8 @@
 \set ON_ERROR_STOP on
 BEGIN;
 CREATE SCHEMA ct2_identity;
-CREATE ROLE ct2_tenant_a NOLOGIN NOSUPERUSER NOBYPASSRLS;
-CREATE ROLE ct2_tenant_b NOLOGIN NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE ct2_tenant_a LOGIN PASSWORD 'synthetic-ct2-a' NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE ct2_tenant_b LOGIN PASSWORD 'synthetic-ct2-b' NOSUPERUSER NOBYPASSRLS;
 CREATE TABLE ct2_identity.principal_scope (role_name name PRIMARY KEY, tenant_id text NOT NULL, owner_id text NOT NULL);
 CREATE TABLE ct2_identity.claim (id text PRIMARY KEY, tenant_id text NOT NULL, owner_id text NOT NULL, description text NOT NULL);
 INSERT INTO ct2_identity.principal_scope VALUES
