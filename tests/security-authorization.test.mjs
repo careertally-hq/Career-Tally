@@ -27,7 +27,7 @@ for(const [name,c,s,r,a] of [
  ['deny wrong policy',claim,subject,request,{...approval,policy_version:'p0'}],
  ['deny wrong approval owner',claim,subject,request,{...approval,owner_id:'candidate-b'}],
  ['deny reviewer external',claim,{id:'reviewer-a',tenant_id:'tenant-a',role:'reviewer',assigned_owner_ids:['candidate-a']},request,approval],
- ['deny missing subject',claim,undefined,request,approval],
+ ['deny missing subject',claim,null,request,approval],
 ]) test(name,()=>assert.equal(evaluate(c,s,r,a).allow,false));
 test('reviewer requires assignment',()=>{const s={id:'reviewer-a',tenant_id:'tenant-a',role:'reviewer',assigned_owner_ids:[]};assert.equal(evaluate(claim,s,{purpose:'review'},approval).allow,false);});
 test('synthetic reviewer assigned may review but not publish',()=>{const s={id:'reviewer-a',tenant_id:'tenant-a',role:'reviewer',assigned_owner_ids:['candidate-a']};assert.equal(evaluate(claim,s,{purpose:'review'},approval).allow,true);});
