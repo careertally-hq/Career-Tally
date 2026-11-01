@@ -13,4 +13,4 @@ jobs:
         with:
           persist-credentials: false
       - name: Execute synthetic authorization tests
-        run: node --test tests/security-authorization.test.mjs tests/claim-contract.test.mjs
+        run: node --test tests/security-authorization.test.mjs tests/trusted-boundary.test.mjs tests/claim-contract.test.mjs
