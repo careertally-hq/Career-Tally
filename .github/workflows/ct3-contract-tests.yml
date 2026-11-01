@@ -1,0 +1,15 @@
+name: CT3 contract tests
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check CT3 contract and regression suites
+        run: node --test tests/ct3-decision.test.mjs tests/claim-contract.test.mjs
