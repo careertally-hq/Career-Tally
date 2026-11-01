@@ -1,0 +1,16 @@
+name: CT2 synthetic security tests
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute synthetic authorization tests
+        run: node --test tests/security-authorization.test.mjs tests/claim-contract.test.mjs
