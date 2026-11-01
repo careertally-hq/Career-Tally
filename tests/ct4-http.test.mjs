@@ -1,0 +1,15 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createCt4HttpHandler} from '../packages/service/ct4-http.mjs';
+const c={tenant_id:'t1',owner_id:'u1',evidence_status:'SUPPORTED',record_status:'CANONICAL',owner_decision:'APPROVED',confidentiality:'public_safe',policy_version:'p1',source_refs:['synthetic']};
+const app=()=>createCt4HttpHandler({sessions:[['s1',{id:'u1',tenant_id:'t1'}],['s2',{id:'u2',tenant_id:'t2'}]],claims:[['c1',c]]});
+const req=(x,o)=>x.handle({method:'POST',path:'/v1/artifacts/draft',token:'s1',body:{claim_id:'c1',text:'synthetic'},...o});
+test('anonymous denied',()=>assert.equal(app().handle({method:'GET',path:'/v1/claims/c1'}).status,401));
+test('tenant denied',()=>assert.equal(app().handle({method:'GET',path:'/v1/claims/c1',token:'s2'}).status,404));
+test('caller identity spoof ignored',()=>assert.equal(req(app(),{token:'forged',body:{claim_id:'c1',text:'x',id:'u1',tenant_id:'t1'}}).status,401));
+test('draft generated and hash stable',()=>{const x=app();const a=req(x);const b=req(x);assert.equal(a.status,201);assert.equal(a.body.artifact_sha256,b.body.artifact_sha256)});
+test('changed bytes change hash',()=>{const x=app();assert.notEqual(req(x).body.artifact_sha256,req(x,{body:{claim_id:'c1',text:'other'}}).body.artifact_sha256)});
+test('restricted claim denies draft',()=>{const x=createCt4HttpHandler({sessions:[['s1',{id:'u1',tenant_id:'t1'}]],claims:[['c1',{...c,confidentiality:'private'}]]});assert.equal(req(x).status,403)});
+test('approval checks exact stored digest',()=>{const x=app(),d=req(x).body;assert.equal(x.handle({method:'POST',path:'/v1/artifacts/approve',token:'s1',body:{id:d.id,artifact_sha256:'b'.repeat(64)}}).status,409);assert.equal(x.handle({method:'POST',path:'/v1/artifacts/approve',token:'s1',body:{id:d.id,artifact_sha256:d.artifact_sha256}}).status,200);assert.equal(x.handle({method:'GET',path:'/v1/artifacts/'+d.id+'/approval',token:'s1'}).status,200)});
+test('different tenant denied approval',()=>{const x=app(),d=req(x).body;assert.equal(x.handle({method:'POST',path:'/v1/artifacts/approve',token:'s2',body:{id:d.id,artifact_sha256:d.artifact_sha256}}).status,404)});
+test('unknown route denied',()=>assert.equal(app().handle({method:'GET',path:'/v1/unknown',token:'s1'}).status,404));
