@@ -39,10 +39,12 @@ DO $$ BEGIN
 END $$;
 ROLLBACK;
 \echo 'TEST: role cannot write or disable RLS'
-SELECT CASE WHEN has_table_privilege('ct2_runtime','ct2_test.claim','INSERT') THEN 1/0 ELSE 1 END;
-SELECT CASE WHEN has_table_privilege('ct2_runtime','ct2_test.claim','UPDATE') THEN 1/0 ELSE 1 END;
-SELECT CASE WHEN has_table_privilege('ct2_runtime','ct2_test.claim','DELETE') THEN 1/0 ELSE 1 END;
-SELECT CASE WHEN (SELECT rolbypassrls FROM pg_roles WHERE rolname='ct2_runtime') THEN 1/0 ELSE 1 END;
+DO $$ BEGIN
+ IF has_table_privilege('ct2_runtime','ct2_test.claim','INSERT') THEN RAISE EXCEPTION 'runtime INSERT allowed'; END IF;
+ IF has_table_privilege('ct2_runtime','ct2_test.claim','UPDATE') THEN RAISE EXCEPTION 'runtime UPDATE allowed'; END IF;
+ IF has_table_privilege('ct2_runtime','ct2_test.claim','DELETE') THEN RAISE EXCEPTION 'runtime DELETE allowed'; END IF;
+ IF (SELECT rolbypassrls FROM pg_roles WHERE rolname='ct2_runtime') THEN RAISE EXCEPTION 'runtime BYPASSRLS allowed'; END IF;
+END $$;
 \echo 'TEST: transaction-local scope resets'
 BEGIN;
 SET LOCAL ROLE ct2_runtime;
