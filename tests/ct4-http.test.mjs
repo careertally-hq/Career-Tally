@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createCt4HttpHandler} from '../packages/service/ct4-http.mjs';
-const c={tenant_id:'t1',owner_id:'u1',evidence_status:'SUPPORTED',record_status:'CANONICAL',owner_decision:'APPROVED',confidentiality:'public_safe',policy_version:'p1',source_refs:['synthetic']};
+const c={claim_id:'c1',tenant_id:'t1',owner_id:'u1',review_stage:'DECIDED',evidence_status:'SUPPORTED',record_status:'CANONICAL',owner_decision:'APPROVED',confidentiality:'public_safe',policy_version:'p1',source_refs:['synthetic'],owner_level:'SUPPORTED',maximum_claim_strength:'coordinated',reviewed_by:'fictional',reviewed_at:'2026-01-01T00:00:00Z'};
 const app=()=>createCt4HttpHandler({sessions:[['s1',{id:'u1',tenant_id:'t1'}],['s2',{id:'u2',tenant_id:'t2'}]],claims:[['c1',c]]});
 const req=(x,o)=>x.handle({method:'POST',path:'/v1/artifacts/draft',token:'s1',body:{claim_id:'c1',text:'synthetic'},...o});
 test('anonymous denied',()=>assert.equal(app().handle({method:'GET',path:'/v1/claims/c1'}).status,401));

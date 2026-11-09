@@ -12,7 +12,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Synthetic loopback HTTP tests
-        run: node --test tests/ct4-http-server.test.mjs tests/ct4-http.test.mjs
+        run: node --test tests/ct4-http-server.test.mjs tests/ct4-http.test.mjs tests/ct4-http-evidence.test.mjs
   ledger:
     runs-on: ubuntu-latest
     services:

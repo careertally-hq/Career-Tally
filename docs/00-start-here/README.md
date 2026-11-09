@@ -15,3 +15,5 @@ Updated 2026-11-04. Documents are dated evidence: use their exact revision, scop
 | Recovery and migration | [Historical source inventory](../09-recovery-and-migration/HISTORICAL_SOURCE_INVENTORY.md), [migration ledger](../09-recovery-and-migration/MIGRATION_LEDGER.md), [source conflicts](../09-recovery-and-migration/SOURCE_CONFLICT_REGISTER.md), [CT1 reconciliation](../09-recovery-and-migration/CT1_BASELINE_RECONCILIATION.md), [November 4 source addendum](../09-recovery-and-migration/RECOVERY_SOURCE_ADDENDUM_2026-11-04.md) |
 
 Read the [repository README](../../README.md) for the current branch scope. Approval of design direction, exact policy/architecture adoption, passing tests, PR merge, release and deployment are separate states. No documentation link grants permission to access or copy protected CKD records.
+
+The [November 8 HTTP evidence-boundary repair](../06-testing/CT4_HTTP_EVIDENCE_REPAIR_2026-11-08.md) records the synthetic validation and stale-evidence checks added after the inherited implementation review, with test evidence and remaining limitations.
