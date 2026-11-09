@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createCt4HttpHandler} from '../packages/service/ct4-http.mjs';
 import {createCt4TestServer} from '../packages/service/ct4-http-server.mjs';
-const claim={tenant_id:'t',owner_id:'u',evidence_status:'SUPPORTED',record_status:'CANONICAL',owner_decision:'APPROVED',confidentiality:'public_safe',policy_version:'p',source_refs:['synthetic']};
+const claim={claim_id:'c',tenant_id:'t',owner_id:'u',review_stage:'DECIDED',evidence_status:'SUPPORTED',record_status:'CANONICAL',owner_decision:'APPROVED',confidentiality:'public_safe',policy_version:'p',source_refs:['synthetic'],owner_level:'SUPPORTED',maximum_claim_strength:'coordinated',reviewed_by:'fictional',reviewed_at:'2026-01-01T00:00:00Z'};
 test('loopback transport enforces fixture auth, tenant scope and JSON checks',async()=>{
  const app=createCt4HttpHandler({sessions:[['s',{id:'u',tenant_id:'t'}],['other',{id:'v',tenant_id:'else'}]],claims:[['c',claim]]});
  const server=createCt4TestServer(app);
