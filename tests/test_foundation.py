@@ -3,7 +3,7 @@
 Run: python tests/test_foundation.py --project-root . --output-dir <private-test-output>
 Or set CAREER_TALLY_ROOT. Synthetic fixtures only; no live integration or approval.
 """
-import argparse,hashlib,json,os,sqlite3,subprocess,sys,tempfile,time,unittest
+import argparse,datetime,hashlib,json,os,shutil,sqlite3,subprocess,sys,tempfile,time,unittest
 from pathlib import Path
 from unittest import mock
 sys.dont_write_bytecode=True
@@ -178,6 +178,120 @@ class FoundationTests(unittest.TestCase):
    if ok:self.assertEqual(r.returncode,0,r.stderr);return json.loads(r.stdout)
    self.assertNotEqual(r.returncode,0);return r
   cli('init');cli('project','T','P','SYNTHETIC CLI');f=self.sourcefile();cli('import-sources','T','P',f,'--expected-sha256',sha(f));s=cli('sources','T','P')[0];cli('claim','T','P','C','S',s['version_sha256'],'SYNTHETIC CLI claim');cli('review-claim','T','P','C','eligible_for_private_draft','LABEL','Private only');cli('draft','T','P','A','C');cli('review-artifact','T','P','A','LABEL');x=cli('private-export','T','P','A');self.assertFalse(x['external_use_eligible']);cli('backup',self.p/'cli_backup.sqlite');bad=cli('import-sources','T','P',f,'--expected-sha256','0'*64,ok=False);self.assertIn('INPUT_HASH_MISMATCH',bad.stderr)
+ # ---- B1: migration ledger, WAL/busy_timeout, export-event immutability, project return, receipt fields ----
+ MIGRATION_0001_SHA='64ee985f0117b975085944a5838e95dd27d063f75c926e8bd7c426a954615adc'
+ def migration_files(self,d=None):return sorted(Path(d or ROOT/'migrations/sqlite').glob('[0-9][0-9][0-9][0-9]_*.sql'))
+ def make_v1(self,path):
+  """Build a database exactly as clean slate v0.1 initialize() did (schema ct-local/1.0.0, no ledger), plus synthetic rows."""
+  m=ROOT/'migrations/sqlite/0001_local_foundation.sql';script=m.read_text(encoding='utf-8').rstrip();c=sqlite3.connect(path)
+  try:
+   c.execute('PRAGMA foreign_keys=ON');c.executescript(script[:-len('COMMIT;')]);c.execute('INSERT INTO app_metadata VALUES(?,?,?)',('career-tally-local-private-review','ct-local/1.0.0',sha(m)))
+   c.execute("INSERT INTO projects VALUES('T1','P','Synthetic v1 project')")
+   c.execute("INSERT INTO source_versions(tenant_id,project_id,source_key,version_sha256,content_sha256,content,payload_json,source_role,ingested_at) VALUES('T1','P','SYNTHETIC-V1',?,?,'SYNTHETIC v1 source','{}','user','2026-10-30T00:00:00+00:00')",('a'*64,'b'*64));c.commit()
+  finally:c.close()
+  return path
+ def dump(self,path):
+  c=sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True)
+  try:return list(c.iterdump())
+  finally:c.close()
+ def ledger(self,path):
+  c=sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True)
+  try:return [tuple(r) for r in c.execute('SELECT id,sha256 FROM schema_migrations ORDER BY id')]
+  finally:c.close()
+ def run_cli(self,db,*args):
+  env=dict(os.environ,PYTHONPATH=str(ROOT/'src'),PYTHONDONTWRITEBYTECODE='1')
+  return subprocess.run([sys.executable,'-X','utf8','-m','career_tally','--db',str(db),*map(str,args)],env=env,capture_output=True,text=True,encoding='utf-8',timeout=15)
+ def test_b1_migration_0001_stays_byte_identical(self):
+  self.assertEqual(sha(ROOT/'migrations/sqlite/0001_local_foundation.sql'),self.MIGRATION_0001_SHA)
+ def test_b1_fresh_init_records_ledger_for_every_migration(self):
+  files=self.migration_files();self.assertGreaterEqual(len(files),2);self.assertEqual(files[0].name,'0001_local_foundation.sql')
+  with core.db(self.db) as c:
+   cols=[r[1] for r in c.execute('PRAGMA table_info(schema_migrations)')];meta=tuple(c.execute('SELECT app_id,schema_version,schema_sha256 FROM app_metadata').fetchone())
+   applied=[r[0] for r in c.execute('SELECT applied_at FROM schema_migrations')]
+  self.assertEqual(cols,['id','sha256','applied_at']);self.assertEqual(self.ledger(self.db),[(f.name,sha(f)) for f in files])
+  self.assertTrue(all(datetime.datetime.fromisoformat(a).tzinfo is not None for a in applied))
+  self.assertEqual(meta,(core.APP,core.SCHEMA_VERSION,self.MIGRATION_0001_SHA));self.assertEqual(core.schema_status(self.db)['state'],'CURRENT')
+ def test_b1_legacy_v1_requires_upgrade_before_use(self):
+  v1=self.make_v1(self.p/'v1.sqlite');before=sha(v1)
+  for f in [lambda:core.source_versions(v1,'T1','P'),lambda:core.project(v1,'T9','P','Synthetic'),lambda:core.initialize(v1),lambda:core.backup(v1,self.p/'plain-backup.sqlite')]:
+   with self.assertRaisesRegex(ValueError,'SCHEMA_UPGRADE_REQUIRED'):f()
+  s=core.schema_status(v1);self.assertEqual(s['state'],'LEGACY_V1');self.assertEqual(s['pending'],[f.name for f in self.migration_files()[1:]])
+  self.assertEqual(before,sha(v1));self.assertFalse((self.p/'plain-backup.sqlite').exists())
+ def test_b1_v1_database_upgrades_to_v2_after_backup(self):
+  v1=self.make_v1(self.p/'v1.sqlite');old=self.dump(v1);bk=self.p/'pre-upgrade.sqlite';files=self.migration_files()
+  r=core.upgrade(v1,bk)
+  self.assertEqual(r['status'],'UPGRADED');self.assertEqual(r['applied'],[f.name for f in files[1:]]);self.assertEqual(r['backup']['path'],str(bk));self.assertEqual(r['backup']['sha256'],sha(bk))
+  self.assertEqual(self.dump(bk),old);self.assertEqual(core.schema_status(bk)['state'],'LEGACY_V1')
+  self.assertEqual(core.schema_status(v1)['state'],'CURRENT');self.assertEqual(self.ledger(v1),[(f.name,sha(f)) for f in files])
+  self.assertEqual([x['source_key'] for x in core.source_versions(v1,'T1','P')],['SYNTHETIC-V1'])
+  with core.db(v1) as c:self.assertEqual(tuple(c.execute('SELECT app_id,schema_version,schema_sha256 FROM app_metadata').fetchone()),(core.APP,core.SCHEMA_VERSION,self.MIGRATION_0001_SHA))
+  core.project(v1,'T2','P','Synthetic after upgrade');self.assertEqual(core.source_versions(v1,'T2','P'),[])
+ def test_b1_upgrade_is_idempotent(self):
+  v1=self.make_v1(self.p/'v1.sqlite');core.upgrade(v1,self.p/'first.sqlite');after=self.dump(v1);second=self.p/'second.sqlite'
+  r=core.upgrade(v1,second);self.assertEqual((r['status'],r['applied'],r['backup']),('ALREADY_CURRENT',[],None))
+  self.assertEqual(self.dump(v1),after);self.assertFalse(second.exists())
+  r=core.upgrade(self.db,self.p/'fresh.sqlite');self.assertEqual(r['status'],'ALREADY_CURRENT');self.assertFalse((self.p/'fresh.sqlite').exists())
+ def test_b1_tampered_migration_refused_without_write(self):
+  mdir=self.p/'mig';shutil.copytree(ROOT/'migrations/sqlite',mdir);before=self.dump(self.db);applied=self.migration_files(mdir)
+  with mock.patch.object(core,'migrations_dir',lambda:mdir):
+   applied[1].write_bytes(applied[1].read_bytes()+b'-- SYNTHETIC tamper\n')
+   for f in [lambda:core.source_versions(self.db,'T1','P'),lambda:core.upgrade(self.db,self.p/'t1.sqlite'),lambda:core.schema_status(self.db)]:
+    with self.assertRaisesRegex(ValueError,'MIGRATION_HASH_MISMATCH'):f()
+   shutil.copyfile(ROOT/'migrations/sqlite'/applied[1].name,applied[1]);applied[0].write_bytes(applied[0].read_bytes()+b'\n')
+   with self.assertRaisesRegex(ValueError,'DATABASE_IDENTITY_OR_MIGRATION_HASH_MISMATCH'):core.upgrade(self.db,self.p/'t2.sqlite')
+  self.assertFalse((self.p/'t1.sqlite').exists());self.assertFalse((self.p/'t2.sqlite').exists());self.assertEqual(self.dump(self.db),before)
+ def test_b1_database_newer_than_code_refused(self):
+  with core.write(self.db) as c:c.execute("INSERT INTO schema_migrations VALUES('9999_synthetic_future.sql',?,?)",('c'*64,'2026-11-14T00:00:00+00:00'))
+  before=self.dump(self.db)
+  for f in [lambda:core.source_versions(self.db,'T1','P'),lambda:core.upgrade(self.db,self.p/'n.sqlite')]:
+   with self.assertRaisesRegex(ValueError,'DATABASE_NEWER_THAN_CODE'):f()
+  self.assertFalse((self.p/'n.sqlite').exists());self.assertEqual(self.dump(self.db),before)
+ def test_b1_failed_migration_rolls_back_with_its_ledger_row(self):
+  mdir=self.p/'mig';shutil.copytree(ROOT/'migrations/sqlite',mdir);bad=mdir/'0099_synthetic_bad.sql';bad.write_text('CREATE TABLE b1_synthetic_partial(x TEXT);\nINSERT INTO b1_synthetic_missing VALUES(1);\n',encoding='utf-8');before=self.dump(self.db)
+  with mock.patch.object(core,'migrations_dir',lambda:mdir):
+   with self.assertRaises(sqlite3.OperationalError):core.upgrade(self.db,self.p/'bk1.sqlite')
+   self.assertTrue((self.p/'bk1.sqlite').exists());self.assertEqual(self.dump(self.db),before);self.assertEqual(core.schema_status(self.db)['pending'],['0099_synthetic_bad.sql'])
+   bad.write_text('CREATE TABLE b1_synthetic_ok(x TEXT);\n',encoding='utf-8');r=core.upgrade(self.db,self.p/'bk2.sqlite');self.assertEqual(r['applied'],['0099_synthetic_bad.sql'])
+   self.assertEqual(self.ledger(self.db)[-1],('0099_synthetic_bad.sql',sha(bad)))
+   with core.db(self.db) as c:self.assertIsNotNone(c.execute("SELECT 1 FROM sqlite_master WHERE name='b1_synthetic_ok'").fetchone());self.assertIsNone(c.execute("SELECT 1 FROM sqlite_master WHERE name='b1_synthetic_partial'").fetchone())
+ def test_b1_upgrade_refuses_without_new_backup_destination(self):
+  v1=self.make_v1(self.p/'v1.sqlite');before=sha(v1);existing=self.p/'exists.txt';existing.write_text('SYNTHETIC MUST PRESERVE',encoding='utf-8');kept=sha(existing)
+  with self.assertRaisesRegex(ValueError,'BACKUP_DESTINATION_MUST_BE_NEW'):core.upgrade(v1,existing)
+  for missing in [None,'']:
+   with self.assertRaisesRegex(ValueError,'UPGRADE_REQUIRES_BACKUP_DESTINATION'):core.upgrade(v1,missing)
+  self.assertEqual(sha(v1),before);self.assertEqual(sha(existing),kept);self.assertEqual(core.schema_status(v1)['state'],'LEGACY_V1')
+ def test_b1_ledger_rows_are_append_only(self):
+  for stmt in ["UPDATE schema_migrations SET sha256='"+'d'*64+"'","DELETE FROM schema_migrations"]:
+   with core.write(self.db) as c:
+    with self.assertRaisesRegex(sqlite3.IntegrityError,'APPEND_ONLY_MIGRATION_LEDGER'):c.execute(stmt)
+  self.assertEqual(self.ledger(self.db),[(f.name,sha(f)) for f in self.migration_files()])
+ def test_b1_private_export_events_immutable(self):
+  self.reviewed_artifact();core.private_export(self.db,'T1','P','A')
+  for stmt in ["UPDATE private_export_events SET content_sha256='changed'","DELETE FROM private_export_events"]:
+   with core.write(self.db) as c:
+    with self.assertRaisesRegex(sqlite3.IntegrityError,'IMMUTABLE_PRIVATE_EXPORT_EVENT'):c.execute(stmt)
+  self.assertEqual(len(self.rows('private_export_events')),1)
+ def test_b1_wal_and_busy_timeout(self):
+  with core.db(self.db) as c:self.assertEqual(c.execute('PRAGMA journal_mode').fetchone()[0],'wal');self.assertEqual(c.execute('PRAGMA busy_timeout').fetchone()[0],5000)
+  v1=self.make_v1(self.p/'v1.sqlite');core.upgrade(v1,self.p/'w.sqlite')
+  with core.db(v1) as c:self.assertEqual(c.execute('PRAGMA journal_mode').fetchone()[0],'wal')
+ def test_b1_project_returns_created_object(self):
+  self.assertEqual(core.project(self.db,'T3','P','Synthetic three'),{'status':'CREATED','tenant_id':'T3','project_id':'P'})
+  db=self.p/'cli-project.sqlite';self.assertEqual(self.run_cli(db,'init').returncode,0);r=self.run_cli(db,'project','T','P','SYNTHETIC CLI');self.assertEqual(r.returncode,0,r.stderr)
+  self.assertEqual(json.loads(r.stdout),{'status':'CREATED','tenant_id':'T','project_id':'P'})
+ def test_b1_cli_upgrade_requires_backup_and_reports_status(self):
+  v1=self.make_v1(self.p/'v1.sqlite');before=sha(v1)
+  r=self.run_cli(v1,'upgrade');self.assertNotEqual(r.returncode,0);self.assertEqual(sha(v1),before)
+  r=self.run_cli(v1,'schema-status');self.assertEqual(r.returncode,0,r.stderr);self.assertEqual(json.loads(r.stdout)['state'],'LEGACY_V1')
+  bk=self.p/'cli-pre-upgrade.sqlite';r=self.run_cli(v1,'upgrade','--backup',bk);self.assertEqual(r.returncode,0,r.stderr);x=json.loads(r.stdout);self.assertEqual(x['status'],'UPGRADED');self.assertEqual(x['backup']['path'],str(bk))
+  r=self.run_cli(v1,'schema-status');self.assertEqual(json.loads(r.stdout)['state'],'CURRENT')
+ def test_b1_receipt_records_run_time_and_reviewer(self):
+  """P6: receipt as_of/reviewer must describe the actual run, not hard-coded 2026-10-30 and /root/validation."""
+  start=datetime.datetime.now(datetime.timezone.utc)
+  with mock.patch.dict(os.environ,{'CT_REVIEWER':'SYNTHETIC_CI_REVIEWER'}):r=build_receipt(events=[],tests_run=0,failures=0,errors=0,source_hashes={},unchanged=True)
+  self.assertEqual(r['reviewer'],'SYNTHETIC_CI_REVIEWER');when=datetime.datetime.fromisoformat(r['as_of']);self.assertIsNotNone(when.tzinfo);self.assertLess(abs((when-start).total_seconds()),300)
+  env=dict(os.environ);env.pop('CT_REVIEWER',None)
+  with mock.patch.dict(os.environ,env,clear=True):self.assertEqual(build_receipt(events=[],tests_run=0,failures=0,errors=0,source_hashes={},unchanged=True)['reviewer'],'local-operator')
 class RecordingResult(unittest.TextTestResult):
  def startTest(self,test):self.start=time.monotonic();super().startTest(test)
  def addSuccess(self,test):super().addSuccess(test);self.record(test,'PASS',None)
