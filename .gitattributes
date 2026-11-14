@@ -3,3 +3,6 @@
 *.md text eol=lf
 *.json text eol=lf
 *.jsonl text eol=lf
+# Frozen receipt-bound files: keep exact (CRLF) bytes, no EOL normalization
+validation/test_receipt.json -text
+docs/IMPLEMENTATION_BACKLOG.jsonl -text
