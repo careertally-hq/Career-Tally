@@ -12,6 +12,8 @@ def main():
  q=s.add_parser('review-artifact');q.add_argument('tenant');q.add_argument('project_id');q.add_argument('artifact_id');q.add_argument('actor_label')
  q=s.add_parser('private-export');q.add_argument('tenant');q.add_argument('project_id');q.add_argument('artifact_id')
  q=s.add_parser('backup');q.add_argument('destination')
+ q=s.add_parser('upgrade',help='Apply pending migrations after a verified backup to a new path');q.add_argument('--backup',required=True)
+ s.add_parser('schema-status')
  a=p.parse_args();d=a.db;c=a.command
  try:
   if c=='init':r=core.initialize(d)
@@ -24,6 +26,8 @@ def main():
   elif c=='review-artifact':r=core.review_artifact(d,a.tenant,a.project_id,a.artifact_id,a.actor_label)
   elif c=='private-export':r=core.private_export(d,a.tenant,a.project_id,a.artifact_id)
   elif c=='backup':r=core.backup(d,a.destination)
+  elif c=='upgrade':r=core.upgrade(d,a.backup)
+  elif c=='schema-status':r=core.schema_status(d)
   print(json.dumps(r,ensure_ascii=False,indent=2))
  except Exception as e:p.exit(1,type(e).__name__+': '+str(e)+'\n')
 if __name__=='__main__':main()

@@ -19,6 +19,13 @@ python -m career_tally --db $demoDb import-sources SYNTHETIC-TENANT SYNTHETIC-PR
 python -m career_tally --db $demoDb sources SYNTHETIC-TENANT SYNTHETIC-PROJECT
 ```
 
+A database created by v0.1 (schema `ct-local/1.0.0`, no migration ledger) must be upgraded before use. The upgrade refuses to run without a new backup path, verifies the backup first, then applies each pending migration atomically with its `schema_migrations` ledger row:
+
+```sh
+python -m career_tally --db <db> schema-status
+python -m career_tally --db <db> upgrade --backup <new-backup-path>
+```
+
 Initialization is repeatable only for a database owned by this exact application/schema. Repeating project creation reports a duplicate instead of overwriting. Source import replays are idempotent. Demo values are synthetic caller-selected identifiers; they do not identify a real tenant or PorterDojo project.
 
 Run the delivered tests as described in validation/README.md. Do not substitute real career data for synthetic fixtures.
