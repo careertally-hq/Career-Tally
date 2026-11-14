@@ -1,0 +1,214 @@
+{
+  "schema_version": "ct-clean-foundation-independent-tests/1.0.0",
+  "as_of": "2026-10-30",
+  "reviewer": "/root/validation",
+  "scope": "Fresh ct-local/1.0.0 SQLite private-review prototype with synthetic data only",
+  "python": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+  "sqlite": "3.50.4",
+  "project_root": "\\\\?\\C:\\Users\\Dillon Porter\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\LocalCache\\Local\\CareerTallyRecovery\\CURRENT_NONSECRET_EVIDENCE_PACKET_2026-10-30_v5\\review\\clean_slate",
+  "source_hashes": {
+    "src\\career_tally\\core.py": "be7bb4ff866e1e88de9a17d922868bc0aa806c9dd60a2d13491f9ea0f693fc76",
+    "src\\career_tally\\__main__.py": "dc66bb1ab559abc10cc9e6065ecfe3d1af7590cc81c4ce6e1911deb92a575b52",
+    "migrations\\sqlite\\0001_local_foundation.sql": "64ee985f0117b975085944a5838e95dd27d063f75c926e8bd7c426a954615adc"
+  },
+  "source_unchanged_during_tests": true,
+  "tests_run": 30,
+  "passed": 30,
+  "failures": 0,
+  "errors": 0,
+  "tests": [
+    {
+      "test": "__main__.FoundationTests.test_actual_backup_reopen_compare_and_restore_behavior",
+      "status": "PASS",
+      "seconds": 0.1865,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_actual_cli_end_to_end_and_error_exit",
+      "status": "PASS",
+      "seconds": 1.8898,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_actual_process_kill_during_import_rolls_back_then_resumes",
+      "status": "PASS",
+      "seconds": 0.2158,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_all_source_roles_remain_attributed_and_unpromoted",
+      "status": "PASS",
+      "seconds": 0.1761,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_artifact_identifier_replay_cannot_overwrite_bytes",
+      "status": "PASS",
+      "seconds": 0.0957,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_backup_cannot_overwrite_existing_destination",
+      "status": "PASS",
+      "seconds": 0.0368,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_changed_policy_invalidates_future_private_copy",
+      "status": "PASS",
+      "seconds": 0.0926,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_changed_review_even_same_decision_invalidates_old_artifact",
+      "status": "PASS",
+      "seconds": 0.1351,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_content_and_metadata_variants_keep_one_source_key",
+      "status": "PASS",
+      "seconds": 0.073,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_cross_scope_claim_and_review_foreign_keys",
+      "status": "PASS",
+      "seconds": 0.0681,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_dates_reject_empty_naive_and_preserve_offset",
+      "status": "PASS",
+      "seconds": 0.058,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_duplicate_claim_id_and_duplicate_selection_rejected",
+      "status": "PASS",
+      "seconds": 0.076,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_exact_private_artifact_requires_local_review",
+      "status": "PASS",
+      "seconds": 0.1038,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_exception_interruption_rolls_back_then_resumes",
+      "status": "PASS",
+      "seconds": 0.0555,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_expected_input_hash_tamper_rejected_before_write",
+      "status": "PASS",
+      "seconds": 0.0428,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_extra_fields_roles_and_external_approval_decisions_rejected",
+      "status": "PASS",
+      "seconds": 0.0675,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_idempotent_replay_and_distinct_capture_events",
+      "status": "PASS",
+      "seconds": 0.0749,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_immutable_source_claim_artifact_and_review",
+      "status": "PASS",
+      "seconds": 0.0975,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_initialization_replay_preserves_database",
+      "status": "PASS",
+      "seconds": 0.0403,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_late_malformed_record_rolls_back_whole_import",
+      "status": "PASS",
+      "seconds": 0.04,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_migration_hash_identity_guard",
+      "status": "PASS",
+      "seconds": 0.048,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_owned_database_guard_preserves_arbitrary_database",
+      "status": "PASS",
+      "seconds": 0.063,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_project_foreign_key_and_scoped_reads",
+      "status": "PASS",
+      "seconds": 0.0575,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_restriction_blocks_future_private_copy",
+      "status": "PASS",
+      "seconds": 0.1038,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_size_limits_before_unbounded_import",
+      "status": "PASS",
+      "seconds": 0.0607,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_source_changed_between_hash_and_stream_rolls_back",
+      "status": "PASS",
+      "seconds": 0.0462,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_source_supersession_invalidates_future_private_copy",
+      "status": "PASS",
+      "seconds": 0.1051,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_source_text_is_data_not_sql",
+      "status": "PASS",
+      "seconds": 0.0486,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_stream_raw_line_locators_nulls_and_input_hash",
+      "status": "PASS",
+      "seconds": 0.0531,
+      "detail": null
+    },
+    {
+      "test": "__main__.FoundationTests.test_unreviewed_or_restricted_claim_cannot_draft",
+      "status": "PASS",
+      "seconds": 0.07,
+      "detail": null
+    }
+  ],
+  "actual_os_process_kill_executed": true,
+  "local_operator_labels": "NOT_AUTHENTICATED_PRINCIPALS",
+  "canonical_adoption": "NOT_RUN",
+  "live_import": "NOT_RUN",
+  "external_use_eligibility": false,
+  "NOT_RUN": [
+    "HTTP/API/server authorization",
+    "Database RLS or adversarial filesystem-owner isolation",
+    "Native PorterDojo importer/activation",
+    "Production migration or PostgreSQL compatibility",
+    "Object/key/coordinated production restore",
+    "Career fact authentication or canonical adoption"
+  ]
+}

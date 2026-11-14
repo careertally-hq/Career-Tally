@@ -1,0 +1,16 @@
+{
+  "schema_version": "ct-clean-architecture-sources/1.0.0",
+  "as_of": "2026-10-30",
+  "design_basis": "Current lead clean-slate task and planned local starter contract; all implementation statements await actual lead code/receipt",
+  "references": {
+    "V4": "Career_Tally_Multi_Agent_Current_Completion_2026-10-30_v4_REVIEW.zip; SHA256 941400158ed70a6f692c721e32a5754779d938434d6f86abc55fe689beb297db; retained in C:\\Users\\Dillon Porter\\AppData\\Local\\CareerTallyRecovery\\MULTI_AGENT_CURRENT_COMPLETION_2026-10-30_v4",
+    "DRAFT": "https://github.com/Nubbz1992/Career-Intelligence-Platform/tree/f56512c0b834019f6d6395cf1ab27f087a66ad7b; source only, open/unmerged draft as inspected in v4, not chosen as new implementation",
+    "GATES": "https://github.com/Nubbz1992/Career-Intelligence-Platform/blob/f56512c0b834019f6d6395cf1ab27f087a66ad7b/docs/governance/APPROVAL_GATES.md; explicitly does not define existing G0-G4 labels",
+    "CROSSWALK": "https://github.com/Nubbz1992/Career-Intelligence-Platform/blob/f56512c0b834019f6d6395cf1ab27f087a66ad7b/docs/data-dictionary/MIGRATION_CROSSWALK.md; no automatic career fact or workbook adoption",
+    "ROLE": "https://github.com/Nubbz1992/Career-Intelligence-Platform/blob/f56512c0b834019f6d6395cf1ab27f087a66ad7b/database/roles/README.md; proposed identity boundaries, not actual grants",
+    "HANDOFF": "https://github.com/Nubbz1992/Career-Intelligence-Platform/blob/f56512c0b834019f6d6395cf1ab27f087a66ad7b/docs/operations/SERVER_REBASELINE_HANDOFF.md; historical target packet applies only if adopting that target, not a prerequisite for a new isolated local starter"
+  },
+  "source_scope": "Immutable historical documentation cautions, not installed-state assertions; no new web research performed",
+  "authority": "PROPOSED_DESIGN",
+  "no_original_career_data_imported": true
+}

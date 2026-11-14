@@ -1,0 +1,13 @@
+{
+  "schema_version": "ct-clean-slate-reference/1.0.0",
+  "as_of": "2026-10-30",
+  "baseline_package": "Career_Tally_Multi_Agent_Current_Completion_2026-10-30_v4_REVIEW.zip",
+  "baseline_sha256": "941400158ed70a6f692c721e32a5754779d938434d6f86abc55fe689beb297db",
+  "url": "https://drive.google.com/file/d/1gib8auqVOSSrdcTww26mGn0CNf_QzTVG/view",
+  "authority": "SCOPED_RECOVERY_REVIEW_NOT_CANONICAL_EVIDENCE",
+  "career_staging_imported": 0,
+  "memories_activated": 0,
+  "skills_activated": 0,
+  "historical_sources_are_build_prerequisite": false,
+  "legacy_schema_adopted": false
+}
