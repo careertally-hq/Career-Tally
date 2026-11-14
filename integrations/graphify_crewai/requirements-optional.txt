@@ -1,0 +1,2 @@
+# Optional, isolated synthetic-only pilot; not part of canonical runtime.
+crewai[litellm]>=1.15,<2
