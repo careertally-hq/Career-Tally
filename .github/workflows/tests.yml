@@ -1,0 +1,39 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Verify receipt hashes
+        run: |
+          sha256sum -c - <<'EOF'
+          be7bb4ff866e1e88de9a17d922868bc0aa806c9dd60a2d13491f9ea0f693fc76  src/career_tally/core.py
+          dc66bb1ab559abc10cc9e6065ecfe3d1af7590cc81c4ce6e1911deb92a575b52  src/career_tally/__main__.py
+          64ee985f0117b975085944a5838e95dd27d063f75c926e8bd7c426a954615adc  migrations/sqlite/0001_local_foundation.sql
+          EOF
+      - name: Run foundation tests (script form, synthetic fixtures only)
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          python --version
+          python -c "import sqlite3; print('sqlite', sqlite3.sqlite_version)"
+          python tests/test_foundation.py --project-root . --output-dir "$RUNNER_TEMP/ct"
