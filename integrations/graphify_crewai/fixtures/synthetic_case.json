@@ -1,0 +1,13 @@
+{
+  "synthetic": true,
+  "case_id": "SYNTHETIC-CT-001",
+  "posting": {
+    "company": "Example Payments Company (fictional)",
+    "title": "Implementation Specialist (synthetic)",
+    "description": "Coordinate client onboarding and training; preferred Salesforce and Jira; required enterprise deployment leadership."
+  },
+  "evidence": [
+    {"source_id": "SYNTHETIC-E1", "status": "SYNTHETIC_TEST_ONLY", "text": "Coordinated fictional training sessions in an onboarding pilot."},
+    {"source_id": "SYNTHETIC-E2", "status": "SYNTHETIC_TEST_ONLY", "text": "Used fictional tickets, with no verified enterprise deployment leadership."}
+  ]
+}
