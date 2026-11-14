@@ -1,6 +1,6 @@
 # Executed local validation
 
-Independent reviewer /root/validation executed30semantic/CLI/backup tests against this exact source and schema on Python3.14.7 and SQLite3.50.4:30PASS,0failures/errors. The receipt records source hashes. Tests use synthetic data only; no global dependencies were installed. Other Python versions and deployed services were not tested.
+Independent reviewer /root/validation executed 30 semantic/CLI/backup tests against this exact source and schema on Python 3.14.7 and SQLite 3.50.4: 30 PASS, 0 failures/errors. The receipt records source hashes. Tests use synthetic data only; no global dependencies were installed. Other Python versions and deployed services were not tested.
 
 The first run had29passing tests plus one test-fixture cleanup error caused by an unclosed test SQLite connection on Windows. The test connection was explicitly closed and the unchanged application was rerun successfully. The earlier receipt remains in the surrounding packet's validation history.
 

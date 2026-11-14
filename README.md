@@ -2,6 +2,8 @@
 
 New local structure created on 2026-10-30 at the owner's direction. Existing servers and historical schemas are reference inputs; they are not prerequisites or automatically adopted architecture.
 
+Repository home (owner decision D11, 2026-11-13): a branch in the private `Nubbz1992/Career-Tally` repository. The earlier Node and PostgreSQL lineages there and in Career-Intelligence-Platform are frozen reference inputs, not merged into this tree.
+
 The working starter uses Python's standard library and SQLite. No dependencies need installation for the documented commands. Validation receipts identify the versions actually tested. `pyproject.toml` describes the source project; commands below run the source directly without a package install.
 
 ## Run locally
@@ -20,6 +22,14 @@ python -m career_tally --db $demoDb sources SYNTHETIC-TENANT SYNTHETIC-PROJECT
 Initialization is repeatable only for a database owned by this exact application/schema. Repeating project creation reports a duplicate instead of overwriting. Source import replays are idempotent. Demo values are synthetic caller-selected identifiers; they do not identify a real tenant or PorterDojo project.
 
 Run the delivered tests as described in validation/README.md. Do not substitute real career data for synthetic fixtures.
+
+On Linux/macOS or in CI, run the script form (it binds `core` itself; `python -m unittest discover` errors on all 30 tests):
+
+```sh
+python tests/test_foundation.py --project-root . --output-dir "$RUNNER_TEMP/ct"
+```
+
+Declared `requires-python >=3.11`. Executed receipts exist for Python 3.14.7 (Windows, Oct 30, 2026) and 3.13.5 (Linux box, Nov 13, 2026). 3.11 has no receipt until CI runs it.
 
 ## Implemented local scope
 
