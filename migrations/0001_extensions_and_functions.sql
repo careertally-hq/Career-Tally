@@ -1,3 +1,5 @@
+SET check_function_bodies = false;
+
 -- 0001: Extensions, Types & Trigger Functions (Sanitized Schema-Only)
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public;
@@ -284,3 +286,5 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+SET check_function_bodies = true;
