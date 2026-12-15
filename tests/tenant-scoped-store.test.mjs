@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createTenantScopedStore} from '../packages/security/tenant-scoped-store.mjs';
+const store=createTenantScopedStore({records:[{id:'a1',tenant_id:'a',owner_id:'u1',claim:'synthetic'},{id:'b1',tenant_id:'b',owner_id:'u2',claim:'private-synthetic'}]});
+test('same tenant and owner reads synthetic record',()=>assert.equal(store.getForPrincipal({id:'u1',tenant_id:'a'},'a1').id,'a1'));
+test('cross tenant denied',()=>assert.equal(store.getForPrincipal({id:'u1',tenant_id:'a'},'b1'),null));
+test('cross owner within tenant denied',()=>assert.equal(store.getForPrincipal({id:'u2',tenant_id:'a'},'a1'),null));
+test('missing identity denied',()=>assert.equal(store.getForPrincipal(null,'a1'),null));
+test('unknown id denied',()=>assert.equal(store.getForPrincipal({id:'u1',tenant_id:'a'},'none'),null));
+test('returned record mutation cannot alter stored evidence',()=>{const p={id:'u1',tenant_id:'a'};const a=store.getForPrincipal(p,'a1');a.claim='modified';assert.equal(store.getForPrincipal(p,'a1').claim,'synthetic')});

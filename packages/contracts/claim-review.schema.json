@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CKD Claim Review View — Proposed v0.2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "claim_id",
+    "review_stage",
+    "evidence_status",
+    "owner_decision",
+    "record_status",
+    "policy_version",
+    "source_refs",
+    "confidentiality",
+    "owner_level",
+    "maximum_claim_strength"
+  ],
+  "properties": {
+    "claim_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "review_stage": {
+      "enum": [
+        "DISCOVERED",
+        "CANDIDATE",
+        "NEEDS_EVIDENCE",
+        "UNDER_REVIEW",
+        "DECIDED"
+      ]
+    },
+    "evidence_status": {
+      "enum": [
+        "VERIFIED",
+        "SUPPORTED",
+        "PARTIALLY_SUPPORTED",
+        "UNVERIFIED",
+        "CONFLICTED",
+        "PROHIBITED",
+        "NEEDS_REVIEW",
+        "SUPERSEDED"
+      ]
+    },
+    "owner_decision": {
+      "enum": [
+        "PENDING",
+        "APPROVED",
+        "REJECTED",
+        "REVOKED"
+      ]
+    },
+    "record_status": {
+      "enum": [
+        "PROPOSED",
+        "CANONICAL",
+        "SUPERSEDED",
+        "DELETION_PENDING",
+        "DELETED"
+      ]
+    },
+    "policy_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_refs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "confidentiality": {
+      "enum": [
+        "public_safe",
+        "private",
+        "restricted"
+      ]
+    },
+    "owner_level": {
+      "type": "string",
+      "minLength": 1
+    },
+    "maximum_claim_strength": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reviewed_by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "reviewed_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}
