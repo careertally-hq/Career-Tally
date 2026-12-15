@@ -12,6 +12,7 @@ on:
       - 'migrations/**'
       - 'fixtures/synthetic/**'
       - 'tests/sql/**'
+      - '.github/workflows/step9-postgres18-migrations.yml'
   workflow_dispatch:
 
 permissions:
@@ -23,7 +24,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:18
+        image: pgvector/pgvector:pg18
         env:
           POSTGRES_PASSWORD: synthetic-ci-only
         ports:
@@ -33,18 +34,32 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 6
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 6
     env:
       PGHOST: localhost
       PGPORT: "5432"
       PGUSER: postgres
       PGPASSWORD: synthetic-ci-only
       PGDATABASE: postgres
+      REDIS_HOST: localhost
+      REDIS_PORT: "6379"
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Apply sanitized migrations 0001-0006
+      - name: Verify Redis 7 service readiness
+        run: |
+          python3 -c "import socket; s=socket.create_connection(('localhost', 6379), timeout=5); s.sendall(b'PING\r\n'); resp=s.recv(64); assert resp.startswith(b'+PONG'), resp; print('Redis 7 ready:', resp.decode().strip())"
+      - name: Apply sanitized migrations 0001-0007
         run: |
           for f in migrations/*.sql; do
             echo "Applying $f..."
