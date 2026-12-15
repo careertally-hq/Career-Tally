@@ -1,0 +1,58 @@
+name: Step 9 PostgreSQL 18 Migrations & RLS
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'migrations/**'
+      - 'fixtures/synthetic/**'
+      - 'tests/sql/**'
+      - '.github/workflows/step9-postgres18-migrations.yml'
+  pull_request:
+    paths:
+      - 'migrations/**'
+      - 'fixtures/synthetic/**'
+      - 'tests/sql/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres18-migrations-and-rls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: synthetic-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 6
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: synthetic-ci-only
+      PGDATABASE: postgres
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Apply sanitized migrations 0001-0006
+        run: |
+          for f in migrations/*.sql; do
+            echo "Applying $f..."
+            psql -X -v ON_ERROR_STOP=1 -f "$f"
+          done
+      - name: Load synthetic fixtures
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f fixtures/synthetic/ckd_synthetic_seed.sql
+      - name: Run multi-tenant RLS isolation suite
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/step9_multi_tenant_rls.sql
