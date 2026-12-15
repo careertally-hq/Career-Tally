@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { authenticateBearerToken, buildTokenMap } from '../src/config.mjs';
+import { authenticateBearerToken, buildTokenMap, loadConfig } from '../src/config.mjs';
 import { sha256Text } from '../src/contracts.mjs';
 import { withTenantTransaction } from '../src/db.mjs';
 import { createCareerApiRouter } from '../src/handlers.mjs';
@@ -511,5 +514,46 @@ test('HTTP server transport enforces JSON, body size, method check, and security
     assert.equal(tooBig.status, 413);
   } finally {
     await new Promise((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+  }
+});
+
+test('loadConfig resolves *_FILE secrets and builds Postgres/Redis URLs cleanly', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'career-api-cfg-'));
+  try {
+    const dbPassFile = join(dir, 'db_pass');
+    const apiTokFile = join(dir, 'api_tok');
+    writeFileSync(dbPassFile, 'p@ss+word/1\n', 'utf8');
+    writeFileSync(apiTokFile, 'tok/secret+2\n', 'utf8');
+
+    const cfg = loadConfig({
+      PGHOST: 'career-postgres',
+      PGPORT: '5432',
+      PGDATABASE: 'career_tally',
+      PGUSER: 'career_tally_app',
+      PGPASSWORD_FILE: dbPassFile,
+      REDIS_HOST: 'career-redis',
+      REDIS_PORT: '6379',
+      REDIS_USERNAME: 'career_tally_app',
+      REDIS_PASSWORD_FILE: apiTokFile,
+      REDIS_REQUIRED: 'true',
+      CAREER_API_TOKEN_FILE: apiTokFile,
+      CAREER_DEFAULT_TENANT: 'default'
+    });
+
+    assert.equal(
+      cfg.databaseUrl,
+      'postgres://career_tally_app:p%40ss%2Bword%2F1@career-postgres:5432/career_tally'
+    );
+    assert.equal(
+      cfg.redisUrl,
+      'redis://career_tally_app:tok%2Fsecret%2B2@career-redis:6379'
+    );
+    assert.equal(cfg.redisRequired, true);
+    assert.deepEqual(cfg.tokenEntries, [['tok/secret+2', 'default']]);
+    assert.deepEqual(authenticateBearerToken('Bearer tok/secret+2', cfg.tokenEntries), {
+      tenantId: 'default'
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
