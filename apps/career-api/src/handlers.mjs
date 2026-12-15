@@ -1,0 +1,890 @@
+import { authenticateBearerToken } from './config.mjs';
+import {
+  ARTIFACT_TYPES,
+  DISPATCH_STATUSES,
+  HUMAN_SUBMIT_REQUIRED,
+  QUEUE_STATES,
+  SHA256_RE,
+  isClaimEligibleForArtifact,
+  isNonEmptyString,
+  isPlainObject,
+  isUuid,
+  sha256Text
+} from './contracts.mjs';
+import { checkPostgresHealth, withTenantTransaction } from './db.mjs';
+import { checkRedisHealth } from './redis.mjs';
+
+function fail(status, error, extra = {}) {
+  return {
+    status,
+    body: {
+      error,
+      human_submit_required: HUMAN_SUBMIT_REQUIRED,
+      ...extra
+    }
+  };
+}
+
+function parseLimit(searchParams, fallback = 50, max = 200) {
+  const raw = searchParams.get('limit');
+  if (raw === null || raw === '') return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > max) {
+    return null;
+  }
+  return parsed;
+}
+
+function mapPgError(err) {
+  if (!err || typeof err !== 'object') {
+    return fail(500, 'INTERNAL_ERROR');
+  }
+  if (err.code === '42501') {
+    return fail(403, 'SECURITY_VIOLATION');
+  }
+  if (err.code === '23505') {
+    return fail(409, 'CONFLICT');
+  }
+  if (err.code === '23503' || err.code === '23514' || err.code === '22P02') {
+    return fail(400, 'VALIDATION_FAILED');
+  }
+  return fail(500, 'INTERNAL_ERROR');
+}
+
+export function createCareerApiRouter({
+  pool,
+  tokenEntries = [],
+  redisClient = null,
+  redisConfigured = false,
+  redisRequired = false,
+  withTenantTx = withTenantTransaction,
+  checkPgHealth = checkPostgresHealth,
+  checkRedis = checkRedisHealth
+}) {
+  return Object.freeze({
+    async handle({ method, path, searchParams = new URLSearchParams(), headers = {}, body } = {}) {
+      if (method === 'GET' && path === '/healthz') {
+        const [pgHealth, redisHealth] = await Promise.all([
+          checkPgHealth(pool),
+          checkRedis(redisClient, redisConfigured)
+        ]);
+
+        const pgOk = pgHealth.postgres.status === 'ok' && pgHealth.pgvector.status === 'ok';
+        const redisFailed = redisConfigured && redisHealth.status !== 'ok';
+        const healthy = pgOk && (!redisRequired || !redisFailed);
+        const statusLabel = !pgOk || (redisRequired && redisFailed)
+          ? 'unhealthy'
+          : redisFailed
+            ? 'degraded'
+            : 'ok';
+
+        return {
+          status: healthy ? 200 : 503,
+          body: {
+            status: statusLabel,
+            service: 'career-api',
+            human_submit_required: HUMAN_SUBMIT_REQUIRED,
+            checks: {
+              postgres: pgHealth.postgres,
+              pgvector: pgHealth.pgvector,
+              redis: redisHealth
+            },
+            timestamp: new Date().toISOString()
+          }
+        };
+      }
+
+      const authHeader = headers.authorization ?? headers.Authorization ?? null;
+      const principal = authenticateBearerToken(authHeader, tokenEntries);
+      if (!principal) {
+        return fail(401, 'UNAUTHENTICATED');
+      }
+      const { tenantId } = principal;
+
+      try {
+        // GET /v1/claims/:id
+        if (method === 'GET' && /^\/v1\/claims\/[^/]+$/.test(path)) {
+          const claimId = decodeURIComponent(path.slice('/v1/claims/'.length));
+          if (!isUuid(claimId)) {
+            return fail(400, 'INVALID_CLAIM_ID');
+          }
+          const claim = await withTenantTx(pool, tenantId, async (client) => {
+            const res = await client.query(
+              `SELECT claim_id,
+                      approved_wording,
+                      CASE WHEN confidentiality_level = 'restricted' THEN NULL ELSE proposed_wording END AS proposed_wording,
+                      ownership_level,
+                      maximum_claim_strength,
+                      confidentiality_level,
+                      confidence,
+                      review_status,
+                      reviewed_by,
+                      reviewed_at,
+                      supersedes_id,
+                      created_at,
+                      updated_at
+               FROM app.claim
+               WHERE claim_id = $1::uuid`,
+              [claimId]
+            );
+            return res.rows[0] ?? null;
+          });
+          if (!claim) {
+            return fail(404, 'NOT_FOUND');
+          }
+          return {
+            status: 200,
+            body: {
+              claim,
+              eligible_for_external_use: isClaimEligibleForArtifact(claim),
+              human_submit_required: HUMAN_SUBMIT_REQUIRED
+            }
+          };
+        }
+
+        // POST /v1/artifacts/draft
+        if (method === 'POST' && path === '/v1/artifacts/draft') {
+          if (!isPlainObject(body)) {
+            return fail(400, 'INVALID_BODY');
+          }
+
+          const content = typeof body.content === 'string' ? body.content : body.text;
+          if (!isNonEmptyString(content, 50_000)) {
+            return fail(400, 'INVALID_CONTENT');
+          }
+
+          const artifactType = body.artifact_type ?? 'RESUME';
+          if (!ARTIFACT_TYPES.includes(artifactType)) {
+            return fail(400, 'INVALID_ARTIFACT_TYPE');
+          }
+
+          const templateId = body.template_id ?? 'ct:onyx-v1';
+          if (!isNonEmptyString(templateId, 120)) {
+            return fail(400, 'INVALID_TEMPLATE_ID');
+          }
+
+          const queueId = body.queue_id ?? null;
+          const opportunityId = body.opportunity_id ?? null;
+          const genericPurpose = body.generic_purpose ?? null;
+
+          if (queueId !== null && !isUuid(queueId)) {
+            return fail(400, 'INVALID_QUEUE_ID');
+          }
+          if (opportunityId !== null && !isUuid(opportunityId)) {
+            return fail(400, 'INVALID_OPPORTUNITY_ID');
+          }
+
+          const hasScopedRef = queueId !== null || opportunityId !== null;
+          if (hasScopedRef && genericPurpose !== null) {
+            return fail(400, 'AMBIGUOUS_ARTIFACT_SCOPE');
+          }
+          if (!hasScopedRef && !isNonEmptyString(genericPurpose, 200)) {
+            return fail(400, 'MISSING_ARTIFACT_SCOPE');
+          }
+
+          if (body.object_locator !== undefined && body.object_locator !== null && !isNonEmptyString(body.object_locator, 500)) {
+            return fail(400, 'INVALID_OBJECT_LOCATOR');
+          }
+
+          const rawClaimIds = [];
+          if (body.claim_id !== undefined && body.claim_id !== null) {
+            rawClaimIds.push(body.claim_id);
+          }
+          if (body.claim_ids !== undefined && body.claim_ids !== null) {
+            if (!Array.isArray(body.claim_ids)) {
+              return fail(400, 'INVALID_CLAIM_IDS');
+            }
+            rawClaimIds.push(...body.claim_ids);
+          }
+          const claimIds = [...new Set(rawClaimIds)];
+          if (!claimIds.every(isUuid)) {
+            return fail(400, 'INVALID_CLAIM_ID');
+          }
+
+          const contentSha256 = sha256Text(content);
+          const manifestObj = {
+            tenant_id: tenantId,
+            artifact_type: artifactType,
+            template_id: templateId.trim(),
+            queue_id: queueId,
+            opportunity_id: opportunityId,
+            generic_purpose: genericPurpose ? genericPurpose.trim() : null,
+            claim_ids: claimIds,
+            content_sha256: contentSha256
+          };
+          const manifestSha256 = sha256Text(JSON.stringify(manifestObj));
+
+          const outcome = await withTenantTx(pool, tenantId, async (client) => {
+            if (queueId) {
+              const qRes = await client.query(
+                'SELECT queue_id FROM ops.opportunity_queue WHERE queue_id = $1::uuid',
+                [queueId]
+              );
+              if (qRes.rows.length === 0) {
+                return fail(404, 'QUEUE_NOT_FOUND');
+              }
+            }
+            if (opportunityId) {
+              const oRes = await client.query(
+                'SELECT opportunity_id FROM app.opportunity WHERE opportunity_id = $1::uuid',
+                [opportunityId]
+              );
+              if (oRes.rows.length === 0) {
+                return fail(404, 'OPPORTUNITY_NOT_FOUND');
+              }
+            }
+
+            let claimSummaries = [];
+            if (claimIds.length > 0) {
+              const cRes = await client.query(
+                `SELECT claim_id, review_status, confidentiality_level, ownership_level, maximum_claim_strength, updated_at
+                 FROM app.claim
+                 WHERE claim_id = ANY($1::uuid[])`,
+                [claimIds]
+              );
+              if (cRes.rows.length !== claimIds.length) {
+                return fail(404, 'CLAIM_NOT_FOUND');
+              }
+              const ineligible = cRes.rows.filter((c) => !isClaimEligibleForArtifact(c));
+              if (ineligible.length > 0) {
+                return fail(403, 'CLAIM_INELIGIBLE', {
+                  ineligible_claim_ids: ineligible.map((c) => c.claim_id)
+                });
+              }
+              claimSummaries = cRes.rows.map((c) => ({
+                claim_id: c.claim_id,
+                review_status: c.review_status,
+                confidentiality_level: c.confidentiality_level,
+                updated_at: c.updated_at
+              }));
+            }
+
+            const snapshot = {
+              status: 'DRAFT',
+              claim_ids: claimIds,
+              claims: claimSummaries,
+              content_length: content.length,
+              content_preview: content.slice(0, 280),
+              human_submit_required: HUMAN_SUBMIT_REQUIRED
+            };
+
+            const ins = await client.query(
+              `INSERT INTO app.career_artifact (
+                 tenant_id, opportunity_id, queue_id, artifact_type, template_id,
+                 generic_purpose, lifecycle, content_sha256, manifest_sha256,
+                 object_locator, claim_snapshot, is_synthetic
+               )
+               VALUES ($1, $2, $3, $4, $5, $6, 'DRAFT', $7, $8, $9, $10::jsonb, $11)
+               RETURNING artifact_id, tenant_id, opportunity_id, queue_id, artifact_type,
+                         template_id, generic_purpose, lifecycle, content_sha256,
+                         manifest_sha256, object_locator, is_synthetic, created_at`,
+              [
+                tenantId,
+                opportunityId,
+                queueId,
+                artifactType,
+                templateId.trim(),
+                genericPurpose ? genericPurpose.trim() : null,
+                contentSha256,
+                manifestSha256,
+                body.object_locator ? body.object_locator.trim() : null,
+                JSON.stringify(snapshot),
+                Boolean(body.is_synthetic)
+              ]
+            );
+            const row = ins.rows[0];
+            return {
+              status: 201,
+              body: {
+                ...row,
+                id: row.artifact_id,
+                status: 'DRAFT',
+                human_submit_required: HUMAN_SUBMIT_REQUIRED
+              }
+            };
+          });
+
+          return outcome;
+        }
+
+        // POST /v1/artifacts/approve
+        if (method === 'POST' && path === '/v1/artifacts/approve') {
+          if (!isPlainObject(body)) {
+            return fail(400, 'INVALID_BODY');
+          }
+          const artifactId = body.artifact_id ?? body.id;
+          const contentSha256 = body.content_sha256 ?? body.artifact_sha256;
+          const approvedBy = body.approved_by;
+          const intendedUse = body.intended_use ?? 'external_submission';
+          const note = body.note ?? null;
+
+          if (!isUuid(artifactId)) {
+            return fail(400, 'INVALID_ARTIFACT_ID');
+          }
+          if (typeof contentSha256 !== 'string' || !SHA256_RE.test(contentSha256)) {
+            return fail(400, 'INVALID_SHA256');
+          }
+          if (!isNonEmptyString(approvedBy, 120)) {
+            return fail(400, 'APPROVED_BY_REQUIRED');
+          }
+          if (!isNonEmptyString(intendedUse, 240)) {
+            return fail(400, 'INVALID_INTENDED_USE');
+          }
+          if (note !== null && !isNonEmptyString(note, 1000)) {
+            return fail(400, 'INVALID_NOTE');
+          }
+
+          return await withTenantTx(pool, tenantId, async (client) => {
+            const baseRes = await client.query(
+              `SELECT artifact_id, tenant_id, public_artifact_id, opportunity_id, queue_id,
+                      artifact_type, template_id, generic_purpose, lifecycle, content_sha256,
+                      manifest_sha256, object_locator, claim_snapshot, is_synthetic, created_at
+               FROM app.career_artifact
+               WHERE artifact_id = $1::uuid`,
+              [artifactId]
+            );
+            if (baseRes.rows.length === 0) {
+              return fail(404, 'NOT_FOUND');
+            }
+            const base = baseRes.rows[0];
+            if (base.content_sha256 !== contentSha256) {
+              return fail(409, 'ARTIFACT_CHANGED');
+            }
+
+            const lineageRes = await client.query(
+              `SELECT artifact_id, lifecycle, content_sha256, manifest_sha256, claim_snapshot, created_at
+               FROM app.career_artifact
+               WHERE artifact_id = $1::uuid OR claim_snapshot->>'source_artifact_id' = $2
+               ORDER BY created_at DESC`,
+              [artifactId, artifactId]
+            );
+            if (lineageRes.rows.some((r) => r.lifecycle === 'SUPERSEDED')) {
+              return fail(409, 'ARTIFACT_SUPERSEDED');
+            }
+
+            const snapshot = isPlainObject(base.claim_snapshot) ? base.claim_snapshot : {};
+            const claimIds = Array.isArray(snapshot.claim_ids) ? snapshot.claim_ids.filter(isUuid) : [];
+            if (claimIds.length > 0) {
+              const cRes = await client.query(
+                `SELECT claim_id, review_status, confidentiality_level
+                 FROM app.claim
+                 WHERE claim_id = ANY($1::uuid[])`,
+                [claimIds]
+              );
+              if (cRes.rows.length !== claimIds.length || cRes.rows.some((c) => !isClaimEligibleForArtifact(c))) {
+                return fail(409, 'EVIDENCE_CHANGED');
+              }
+            }
+
+            const existingApproved = lineageRes.rows.find(
+              (r) => r.lifecycle === 'USER_APPROVED' && r.content_sha256 === contentSha256
+            );
+            if (existingApproved) {
+              const existingSnap = isPlainObject(existingApproved.claim_snapshot)
+                ? existingApproved.claim_snapshot
+                : {};
+              return {
+                status: 200,
+                body: {
+                  artifact_id: existingApproved.artifact_id,
+                  source_artifact_id: base.artifact_id,
+                  lifecycle: existingApproved.lifecycle,
+                  status: existingApproved.lifecycle,
+                  content_sha256: existingApproved.content_sha256,
+                  manifest_sha256: existingApproved.manifest_sha256,
+                  approved_by: existingSnap.approved_by ?? approvedBy.trim(),
+                  intended_use: existingSnap.intended_use ?? intendedUse.trim(),
+                  approved_at: existingSnap.approved_at ?? existingApproved.created_at,
+                  human_submit_required: HUMAN_SUBMIT_REQUIRED
+                }
+              };
+            }
+
+            const approvedAt = new Date().toISOString();
+            const nextSnapshot = {
+              ...snapshot,
+              status: 'USER_APPROVED',
+              source_artifact_id: base.artifact_id,
+              approved_by: approvedBy.trim(),
+              intended_use: intendedUse.trim(),
+              approval_note: note ? note.trim() : null,
+              approved_at: approvedAt,
+              human_submit_required: HUMAN_SUBMIT_REQUIRED
+            };
+
+            const ins = await client.query(
+              `INSERT INTO app.career_artifact (
+                 tenant_id, public_artifact_id, opportunity_id, queue_id, artifact_type,
+                 template_id, generic_purpose, lifecycle, content_sha256, manifest_sha256,
+                 object_locator, claim_snapshot, is_synthetic
+               )
+               VALUES ($1, $2, $3, $4, $5, $6, $7, 'USER_APPROVED', $8, $9, $10, $11::jsonb, $12)
+               RETURNING artifact_id, lifecycle, content_sha256, manifest_sha256, created_at`,
+              [
+                tenantId,
+                base.public_artifact_id,
+                base.opportunity_id,
+                base.queue_id,
+                base.artifact_type,
+                base.template_id,
+                base.generic_purpose,
+                base.content_sha256,
+                base.manifest_sha256,
+                base.object_locator,
+                JSON.stringify(nextSnapshot),
+                base.is_synthetic
+              ]
+            );
+            const approved = ins.rows[0];
+            return {
+              status: 200,
+              body: {
+                artifact_id: approved.artifact_id,
+                source_artifact_id: base.artifact_id,
+                lifecycle: approved.lifecycle,
+                status: approved.lifecycle,
+                content_sha256: approved.content_sha256,
+                manifest_sha256: approved.manifest_sha256,
+                approved_by: nextSnapshot.approved_by,
+                intended_use: nextSnapshot.intended_use,
+                approved_at: approvedAt,
+                human_submit_required: HUMAN_SUBMIT_REQUIRED
+              }
+            };
+          });
+        }
+
+        // GET /v1/artifacts/:id/approval
+        if (method === 'GET' && /^\/v1\/artifacts\/[^/]+\/approval$/.test(path)) {
+          const artifactId = decodeURIComponent(path.split('/')[3]);
+          if (!isUuid(artifactId)) {
+            return fail(400, 'INVALID_ARTIFACT_ID');
+          }
+
+          return await withTenantTx(pool, tenantId, async (client) => {
+            const res = await client.query(
+              `SELECT artifact_id, lifecycle, content_sha256, manifest_sha256, claim_snapshot, created_at
+               FROM app.career_artifact
+               WHERE artifact_id = $1::uuid OR claim_snapshot->>'source_artifact_id' = $2
+               ORDER BY created_at DESC`,
+              [artifactId, artifactId]
+            );
+            if (res.rows.length === 0) {
+              return fail(404, 'NOT_FOUND');
+            }
+            if (res.rows[0].lifecycle === 'SUPERSEDED') {
+              return fail(409, 'ARTIFACT_SUPERSEDED');
+            }
+            const approved = res.rows.find((r) => ['USER_APPROVED', 'USED'].includes(r.lifecycle));
+            if (!approved) {
+              return fail(404, 'APPROVAL_NOT_FOUND', { lifecycle: res.rows[0].lifecycle });
+            }
+
+            const snapshot = isPlainObject(approved.claim_snapshot) ? approved.claim_snapshot : {};
+            const claimIds = Array.isArray(snapshot.claim_ids) ? snapshot.claim_ids.filter(isUuid) : [];
+            if (claimIds.length > 0) {
+              const cRes = await client.query(
+                `SELECT claim_id, review_status, confidentiality_level
+                 FROM app.claim
+                 WHERE claim_id = ANY($1::uuid[])`,
+                [claimIds]
+              );
+              if (cRes.rows.length !== claimIds.length || cRes.rows.some((c) => !isClaimEligibleForArtifact(c))) {
+                return fail(409, 'EVIDENCE_CHANGED');
+              }
+            }
+
+            return {
+              status: 200,
+              body: {
+                artifact_id: approved.artifact_id,
+                source_artifact_id: snapshot.source_artifact_id ?? approved.artifact_id,
+                lifecycle: approved.lifecycle,
+                status: approved.lifecycle,
+                content_sha256: approved.content_sha256,
+                manifest_sha256: approved.manifest_sha256,
+                approved_by: snapshot.approved_by ?? null,
+                intended_use: snapshot.intended_use ?? null,
+                approved_at: snapshot.approved_at ?? approved.created_at,
+                human_submit_required: HUMAN_SUBMIT_REQUIRED
+              }
+            };
+          });
+        }
+
+        // GET /v1/queue
+        if (method === 'GET' && path === '/v1/queue') {
+          const stateFilter = searchParams.get('state');
+          if (stateFilter && !QUEUE_STATES.includes(stateFilter)) {
+            return fail(400, 'INVALID_QUEUE_STATE');
+          }
+          const limit = parseLimit(searchParams, 50, 200);
+          if (limit === null) {
+            return fail(400, 'INVALID_LIMIT');
+          }
+
+          return await withTenantTx(pool, tenantId, async (client) => {
+            const params = stateFilter ? [stateFilter, limit] : [limit];
+            const whereClause = stateFilter ? 'WHERE queue_state = $1' : '';
+            const limitParam = stateFilter ? '$2' : '$1';
+
+            const itemsRes = await client.query(
+              `SELECT queue_id, job_posting_id, opportunity_id, dedupe_key, company_name,
+                      role_title, normalized_title, location_text, work_mode, source_channel,
+                      posting_url, target_company_tag, queue_state, fit_score, readiness_score,
+                      audit_summary, evidence_debt, debt_resolved_at, packet_summary,
+                      portal_type, is_synthetic, queued_for_apply_at, prepped_at,
+                      submitted_at, created_at, updated_at
+               FROM ops.opportunity_queue
+               ${whereClause}
+               ORDER BY updated_at DESC, created_at DESC
+               LIMIT ${limitParam}`,
+              params
+            );
+
+            const countsRes = await client.query(
+              `SELECT queue_state, count(*)::int AS count
+               FROM ops.opportunity_queue
+               GROUP BY queue_state`
+            );
+
+            const watchlistRes = await client.query(
+              `SELECT company_key, display_name, career_url, ats_type, enabled, created_at
+               FROM ops.watchlist
+               ORDER BY display_name ASC`
+            );
+
+            const legacySummaryRes = await client.query(
+              `SELECT queue_state, count(*)::int AS count
+               FROM ops.legacy_queue
+               GROUP BY queue_state`
+            );
+
+            const legacyItemsRes = await client.query(
+              `SELECT queue_id, dedupe_key, work_mode, source_channel, posting_url,
+                      target_company_tag, queue_state, fit_score, portal_type,
+                      is_synthetic, created_at, updated_at
+               FROM ops.legacy_queue
+               ORDER BY updated_at DESC, created_at DESC
+               LIMIT 25`
+            );
+
+            return {
+              status: 200,
+              body: {
+                items: itemsRes.rows,
+                state_counts: countsRes.rows,
+                watchlist: watchlistRes.rows,
+                legacy_queue: {
+                  summary: legacySummaryRes.rows,
+                  items: legacyItemsRes.rows
+                },
+                human_submit_required: HUMAN_SUBMIT_REQUIRED
+              }
+            };
+          });
+        }
+
+        // GET /v1/queue/:id
+        if (method === 'GET' && /^\/v1\/queue\/[^/]+$/.test(path)) {
+          const queueId = decodeURIComponent(path.slice('/v1/queue/'.length));
+          if (!isUuid(queueId)) {
+            return fail(400, 'INVALID_QUEUE_ID');
+          }
+
+          return await withTenantTx(pool, tenantId, async (client) => {
+            const qRes = await client.query(
+              `SELECT queue_id, job_posting_id, opportunity_id, dedupe_key, company_name,
+                      role_title, normalized_title, location_text, work_mode, source_channel,
+                      posting_url, posting_text, target_company_tag, queue_state, fit_score,
+                      readiness_score, audit_summary, evidence_debt, debt_resolved_at,
+                      packet_summary, portal_type, is_synthetic, queued_for_apply_at,
+                      prepped_at, submitted_at, created_at, updated_at
+               FROM ops.opportunity_queue
+               WHERE queue_id = $1::uuid`,
+              [queueId]
+            );
+
+            if (qRes.rows.length > 0) {
+              const [artRes, dispRes] = await Promise.all([
+                client.query(
+                  `SELECT artifact_id, artifact_type, template_id, lifecycle,
+                          content_sha256, manifest_sha256, object_locator,
+                          claim_snapshot, is_synthetic, created_at
+                   FROM app.career_artifact
+                   WHERE queue_id = $1::uuid
+                   ORDER BY created_at DESC`,
+                  [queueId]
+                ),
+                client.query(
+                  `SELECT dispatch_id, artifact_id, template_id, dispatch_status,
+                          delivery_channel, pdf_sha256, receipt_sha256,
+                          pdftotext_verified, ntfy_notified, error_message,
+                          is_synthetic, created_at, updated_at, dispatched_at
+                   FROM ops.packet_dispatch
+                   WHERE queue_id = $1::uuid
+                   ORDER BY created_at DESC`,
+                  [queueId]
+                )
+              ]);
+
+              return {
+                status: 200,
+                body: {
+                  source: 'opportunity_queue',
+                  item: qRes.rows[0],
+                  artifacts: artRes.rows,
+                  dispatches: dispRes.rows,
+                  events: [],
+                  human_submit_required: HUMAN_SUBMIT_REQUIRED
+                }
+              };
+            }
+
+            const legRes = await client.query(
+              `SELECT queue_id, job_posting_id, dedupe_key, work_mode, source_channel,
+                      posting_url, target_company_tag, queue_state, fit_score,
+                      audit_summary, packet_path, packet_summary, portal_type,
+                      is_synthetic, queued_for_apply_at, prepped_at, submitted_at,
+                      created_at, updated_at
+               FROM ops.legacy_queue
+               WHERE queue_id = $1::uuid`,
+              [queueId]
+            );
+            if (legRes.rows.length === 0) {
+              return fail(404, 'NOT_FOUND');
+            }
+            const evRes = await client.query(
+              `SELECT event_id, queue_id, from_state, to_state, actor, note, created_at
+               FROM ops.queue_event
+               WHERE queue_id = $1::uuid
+               ORDER BY created_at DESC`,
+              [queueId]
+            );
+            return {
+              status: 200,
+              body: {
+                source: 'legacy_queue',
+                item: legRes.rows[0],
+                artifacts: [],
+                dispatches: [],
+                events: evRes.rows,
+                human_submit_required: HUMAN_SUBMIT_REQUIRED
+              }
+            };
+          });
+        }
+
+        // POST /v1/queue/:id/transition
+        if (method === 'POST' && /^\/v1\/queue\/[^/]+\/transition$/.test(path)) {
+          const queueId = decodeURIComponent(path.split('/')[3]);
+          if (!isUuid(queueId)) {
+            return fail(400, 'INVALID_QUEUE_ID');
+          }
+          if (!isPlainObject(body)) {
+            return fail(400, 'INVALID_BODY');
+          }
+
+          const toState = body.to_state;
+          const actor = body.actor;
+          const note = body.note ?? null;
+          const humanConfirmed = body.human_confirmed === true;
+
+          if (!QUEUE_STATES.includes(toState)) {
+            return fail(400, 'INVALID_QUEUE_STATE');
+          }
+          if (!isNonEmptyString(actor, 120)) {
+            return fail(400, 'ACTOR_REQUIRED');
+          }
+          if (note !== null && !isNonEmptyString(note, 1000)) {
+            return fail(400, 'INVALID_NOTE');
+          }
+
+          // GR-04: Never allow unattended auto-apply / submission without explicit human confirmation.
+          if (toState === 'submitted' && !humanConfirmed) {
+            return fail(403, 'HUMAN_CONFIRMATION_REQUIRED', {
+              message: 'GR-04 requires human_confirmed: true and an explicit human actor to mark an opportunity as submitted.'
+            });
+          }
+
+          return await withTenantTx(pool, tenantId, async (client) => {
+            const curRes = await client.query(
+              `SELECT queue_id, queue_state
+               FROM ops.opportunity_queue
+               WHERE queue_id = $1::uuid
+               FOR UPDATE`,
+              [queueId]
+            );
+            if (curRes.rows.length === 0) {
+              return fail(404, 'NOT_FOUND');
+            }
+
+            const current = curRes.rows[0];
+            const transition = {
+              from_state: current.queue_state,
+              to_state: toState,
+              actor: actor.trim(),
+              note: note ? note.trim() : null,
+              human_confirmed: humanConfirmed,
+              transitioned_at: new Date().toISOString()
+            };
+
+            const updRes = await client.query(
+              `UPDATE ops.opportunity_queue
+               SET queue_state = $2,
+                   queued_for_apply_at = CASE WHEN $2 = 'queued_for_apply' THEN COALESCE(queued_for_apply_at, now()) ELSE queued_for_apply_at END,
+                   prepped_at = CASE WHEN $2 = 'apply_prepped' THEN COALESCE(prepped_at, now()) ELSE prepped_at END,
+                   submitted_at = CASE WHEN $2 = 'submitted' THEN COALESCE(submitted_at, now()) ELSE submitted_at END,
+                   audit_summary = jsonb_set(
+                     COALESCE(audit_summary, '{}'::jsonb),
+                     '{transitions}',
+                     COALESCE(audit_summary->'transitions', '[]'::jsonb) || $3::jsonb,
+                     true
+                   )
+               WHERE queue_id = $1::uuid
+               RETURNING queue_id, company_name, role_title, queue_state,
+                         queued_for_apply_at, prepped_at, submitted_at, audit_summary, updated_at`,
+              [queueId, toState, JSON.stringify([transition])]
+            );
+
+            return {
+              status: 200,
+              body: {
+                item: updRes.rows[0],
+                transition,
+                human_submit_required: HUMAN_SUBMIT_REQUIRED
+              }
+            };
+          });
+        }
+
+        // GET /v1/dispatches
+        if (method === 'GET' && path === '/v1/dispatches') {
+          const statusFilter = searchParams.get('status');
+          if (statusFilter && !DISPATCH_STATUSES.includes(statusFilter)) {
+            return fail(400, 'INVALID_DISPATCH_STATUS');
+          }
+          const queueFilter = searchParams.get('queue_id');
+          if (queueFilter && !isUuid(queueFilter)) {
+            return fail(400, 'INVALID_QUEUE_ID');
+          }
+          const limit = parseLimit(searchParams, 50, 200);
+          if (limit === null) {
+            return fail(400, 'INVALID_LIMIT');
+          }
+
+          return await withTenantTx(pool, tenantId, async (client) => {
+            const conditions = [];
+            const params = [];
+            if (statusFilter) {
+              params.push(statusFilter);
+              conditions.push(`d.dispatch_status = $${params.length}`);
+            }
+            if (queueFilter) {
+              params.push(queueFilter);
+              conditions.push(`d.queue_id = $${params.length}::uuid`);
+            }
+            params.push(limit);
+            const whereSql = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+            const res = await client.query(
+              `SELECT d.dispatch_id, d.queue_id, d.artifact_id, d.template_id,
+                      d.dispatch_status, d.delivery_channel, d.provider_message_id,
+                      d.pdf_sha256, d.receipt_sha256, d.pdftotext_verified,
+                      d.ntfy_notified, d.error_message, d.is_synthetic,
+                      d.created_at, d.updated_at, d.dispatched_at,
+                      q.company_name, q.role_title, q.queue_state
+               FROM ops.packet_dispatch d
+               LEFT JOIN ops.opportunity_queue q ON q.queue_id = d.queue_id
+               ${whereSql}
+               ORDER BY d.created_at DESC
+               LIMIT $${params.length}`,
+              params
+            );
+
+            return {
+              status: 200,
+              body: {
+                items: res.rows,
+                total: res.rows.length,
+                human_submit_required: HUMAN_SUBMIT_REQUIRED
+              }
+            };
+          });
+        }
+
+        // GET /v1/feedback
+        if (method === 'GET' && path === '/v1/feedback') {
+          const limit = parseLimit(searchParams, 50, 200);
+          if (limit === null) {
+            return fail(400, 'INVALID_LIMIT');
+          }
+          return await withTenantTx(pool, tenantId, async (client) => {
+            const res = await client.query(
+              `SELECT feedback_id, tester_id, stage, rating, category, notes, metadata, created_at
+               FROM ops.beta_feedback
+               ORDER BY created_at DESC
+               LIMIT $1`,
+              [limit]
+            );
+            return {
+              status: 200,
+              body: {
+                items: res.rows,
+                human_submit_required: HUMAN_SUBMIT_REQUIRED
+              }
+            };
+          });
+        }
+
+        // POST /v1/feedback
+        if (method === 'POST' && path === '/v1/feedback') {
+          if (!isPlainObject(body)) {
+            return fail(400, 'INVALID_BODY');
+          }
+          const stage = body.stage;
+          const notes = body.notes;
+          const category = body.category ?? 'general';
+          const rating = body.rating ?? null;
+          const metadata = body.metadata ?? {};
+
+          if (!isNonEmptyString(stage, 80)) {
+            return fail(400, 'INVALID_STAGE');
+          }
+          if (!isNonEmptyString(notes, 4_000)) {
+            return fail(400, 'INVALID_NOTES');
+          }
+          if (!isNonEmptyString(category, 80)) {
+            return fail(400, 'INVALID_CATEGORY');
+          }
+          if (rating !== null && (!Number.isInteger(rating) || rating < 1 || rating > 5)) {
+            return fail(400, 'INVALID_RATING');
+          }
+          if (!isPlainObject(metadata)) {
+            return fail(400, 'INVALID_METADATA');
+          }
+
+          return await withTenantTx(pool, tenantId, async (client) => {
+            const res = await client.query(
+              `INSERT INTO ops.beta_feedback (tester_id, stage, rating, category, notes, metadata)
+               VALUES ($1, $2, $3, $4, $5, $6::jsonb)
+               RETURNING feedback_id, tester_id, stage, rating, category, notes, metadata, created_at`,
+              [tenantId, stage.trim(), rating, category.trim(), notes.trim(), JSON.stringify(metadata)]
+            );
+            return {
+              status: 201,
+              body: {
+                item: res.rows[0],
+                human_submit_required: HUMAN_SUBMIT_REQUIRED
+              }
+            };
+          });
+        }
+
+        return fail(404, 'NOT_FOUND');
+      } catch (err) {
+        return mapPgError(err);
+      }
+    }
+  });
+}
