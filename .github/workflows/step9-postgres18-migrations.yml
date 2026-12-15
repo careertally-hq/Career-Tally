@@ -53,7 +53,7 @@ jobs:
       REDIS_PORT: "6379"
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Verify Redis 7 service readiness
