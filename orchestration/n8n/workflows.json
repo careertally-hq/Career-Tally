@@ -1,0 +1,171 @@
+{
+  "name": "CareerTally Sanitized Dual-Runtime Workflow (n8n)",
+  "active": false,
+  "settings": {
+    "executionTimeout": 300,
+    "timezone": "UTC"
+  },
+  "meta": {
+    "parityContractVersion": "1.0.0",
+    "requestTimeoutMs": 300000,
+    "redisLockPrefixes": [
+      "lock:intake:",
+      "lock:prepare:",
+      "lock:select:"
+    ],
+    "ntfyTopic": "${NTFY_URL}/career-tally"
+  },
+  "nodes": [
+    {
+      "id": "n8n-wh-intake",
+      "name": "Webhook POST /career-tally/intake",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "career-tally/intake",
+        "responseMode": "responseNode"
+      }
+    },
+    {
+      "id": "n8n-code-intake-prefilter",
+      "name": "Deterministic Pre-Filter + Redis Lock (lock:intake:<hash>)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || {};\nif (!body.job_title || !body.company) {\n  return [{ json: { statusCode: 400, accepted: false, error: 'missing_required_fields', required: ['job_title', 'company'] } }];\n}\nreturn [{ json: { statusCode: 202, accepted: true, runtime: 'n8n', stage: 'intake', lock_key: 'lock:intake:' + (body.job_hash || 'synthetic') } }];"
+      }
+    },
+    {
+      "id": "n8n-wh-prepare",
+      "name": "Webhook POST /career-tally/prepare",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "career-tally/prepare",
+        "responseMode": "responseNode"
+      }
+    },
+    {
+      "id": "n8n-code-prepare-lock",
+      "name": "Async Prepare + Redis Lock (lock:prepare:<hash>)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || {};\nif (!body.application_id) {\n  return [{ json: { statusCode: 400, accepted: false, error: 'missing_application_id' } }];\n}\nreturn [{ json: { statusCode: 202, accepted: true, runtime: 'n8n', stage: 'prepare', lock_key: 'lock:prepare:' + body.application_id } }];"
+      }
+    },
+    {
+      "id": "n8n-wh-submission-check",
+      "name": "Webhook POST /career-tally/submission-check",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "career-tally/submission-check",
+        "responseMode": "responseNode"
+      }
+    },
+    {
+      "id": "n8n-code-submission-prefilter",
+      "name": "Deterministic Print-Audit Pre-Filter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || {};\nconst text = String(body.artifact_text || '');\nif (text.includes('|')) {\n  return [{ json: { statusCode: 422, passed: false, error: 'pipe_artifact_detected' } }];\n}\nreturn [{ json: { statusCode: 200, passed: true, runtime: 'n8n', stage: 'submission-check' } }];"
+      }
+    },
+    {
+      "id": "n8n-wh-queue",
+      "name": "Webhook GET /career-tally/queue",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "career-tally/queue",
+        "responseMode": "responseNode"
+      }
+    },
+    {
+      "id": "n8n-wh-select-apply",
+      "name": "Webhook POST /career-tally/select-apply",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "career-tally/select-apply",
+        "responseMode": "responseNode"
+      }
+    },
+    {
+      "id": "n8n-code-select-apply",
+      "name": "Promote Queue Row + Redis Lock (lock:select:<hash>)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || {};\nreturn [{ json: { statusCode: 202, accepted: true, runtime: 'n8n', transition: 'queued_for_apply', lock_key: 'lock:select:' + (body.application_id || 'synthetic') } }];"
+      }
+    },
+    {
+      "id": "n8n-wh-feedback",
+      "name": "Webhook POST /career-tally/feedback",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "career-tally/feedback",
+        "responseMode": "responseNode"
+      }
+    },
+    {
+      "id": "n8n-respond-202",
+      "name": "Respond to Webhook (202/200/4xx)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "parameters": {
+        "respondWith": "json",
+        "options": {
+          "responseCode": 202
+        }
+      }
+    },
+    {
+      "id": "n8n-redis-lock",
+      "name": "Redis Stage Lock",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "parameters": {
+        "operation": "set",
+        "key": "={{ $json.lock_key }}",
+        "expire": true,
+        "ttl": 300
+      }
+    },
+    {
+      "id": "n8n-ntfy-alert",
+      "name": "Structured ntfy JSON Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.NTFY_URL }}/career-tally",
+        "options": {
+          "timeout": 300000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook POST /career-tally/intake": {
+      "main": [[{"node": "Deterministic Pre-Filter + Redis Lock (lock:intake:<hash>)", "type": "main", "index": 0}]]
+    },
+    "Deterministic Pre-Filter + Redis Lock (lock:intake:<hash>)": {
+      "main": [[
+        {"node": "Respond to Webhook (202/200/4xx)", "type": "main", "index": 0},
+        {"node": "Redis Stage Lock", "type": "main", "index": 0},
+        {"node": "Structured ntfy JSON Alert", "type": "main", "index": 0}
+      ]]
+    }
+  }
+}
