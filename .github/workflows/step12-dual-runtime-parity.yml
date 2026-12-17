@@ -1,0 +1,31 @@
+name: Step 12 Dual-Runtime Node-RED & n8n Parity
+
+on:
+  push:
+    branches: ["main", "feat/step12-*"]
+    paths:
+      - "orchestration/**"
+      - "scripts/audit_orchestration_parity.py"
+      - "tests/test_step12_dual_runtime_parity.py"
+      - ".github/workflows/step12-dual-runtime-parity.yml"
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  dual-runtime-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Step 12 Node-RED & n8n parity unit tests
+        run: python3 -m unittest discover -s tests -p "test_step12_*.py" -v
+
+      - name: Run orchestration parity CLI auditor
+        run: python3 scripts/audit_orchestration_parity.py

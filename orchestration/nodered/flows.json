@@ -1,0 +1,143 @@
+[
+  {
+    "id": "ct-tab-main",
+    "type": "tab",
+    "label": "CareerTally Sanitized Dual-Runtime Flow (Node-RED)",
+    "disabled": false,
+    "info": "Sanitized public/beta Node-RED flow with HTTP 202 async split, 300000ms requestTimeout, Redis stage locks, deterministic pre-filters, and structured ntfy JSON alerts."
+  },
+  {
+    "id": "nr-in-intake",
+    "type": "http in",
+    "z": "ct-tab-main",
+    "name": "POST /career-tally/intake",
+    "url": "/career-tally/intake",
+    "method": "post",
+    "swaggerDoc": "",
+    "wires": [["nr-fn-intake-prefilter"]]
+  },
+  {
+    "id": "nr-fn-intake-prefilter",
+    "type": "function",
+    "z": "ct-tab-main",
+    "name": "Deterministic Pre-Filter + Redis Lock (lock:intake:<hash>)",
+    "func": "msg.requestTimeout = 300000;\nconst body = msg.payload || {};\nif (!body.job_title || !body.company) {\n  msg.statusCode = 400;\n  msg.payload = { accepted: false, error: 'missing_required_fields', required: ['job_title', 'company'] };\n  return [msg, null];\n}\nmsg.redisLockKey = 'lock:intake:' + (body.job_hash || 'synthetic');\nconst ack = { ...msg, statusCode: 202, payload: { accepted: true, runtime: 'nodered', stage: 'intake', lock_key: msg.redisLockKey } };\nreturn [ack, msg];",
+    "outputs": 2,
+    "wires": [["nr-http-202-response"], ["nr-ntfy-alert"]]
+  },
+  {
+    "id": "nr-in-prepare",
+    "type": "http in",
+    "z": "ct-tab-main",
+    "name": "POST /career-tally/prepare",
+    "url": "/career-tally/prepare",
+    "method": "post",
+    "wires": [["nr-fn-prepare-lock"]]
+  },
+  {
+    "id": "nr-fn-prepare-lock",
+    "type": "function",
+    "z": "ct-tab-main",
+    "name": "Async Prepare + Redis Lock (lock:prepare:<hash>)",
+    "func": "msg.requestTimeout = 300000;\nconst body = msg.payload || {};\nif (!body.application_id) {\n  msg.statusCode = 400;\n  msg.payload = { accepted: false, error: 'missing_application_id' };\n  return [msg, null];\n}\nmsg.redisLockKey = 'lock:prepare:' + body.application_id;\nconst ack = { ...msg, statusCode: 202, payload: { accepted: true, runtime: 'nodered', stage: 'prepare', lock_key: msg.redisLockKey } };\nreturn [ack, msg];",
+    "outputs": 2,
+    "wires": [["nr-http-202-response"], ["nr-ntfy-alert"]]
+  },
+  {
+    "id": "nr-in-submission-check",
+    "type": "http in",
+    "z": "ct-tab-main",
+    "name": "POST /career-tally/submission-check",
+    "url": "/career-tally/submission-check",
+    "method": "post",
+    "wires": [["nr-fn-submission-prefilter"]]
+  },
+  {
+    "id": "nr-fn-submission-prefilter",
+    "type": "function",
+    "z": "ct-tab-main",
+    "name": "Deterministic Print-Audit Pre-Filter",
+    "func": "msg.requestTimeout = 300000;\nconst body = msg.payload || {};\nconst text = String(body.artifact_text || '');\nif (text.includes('|')) {\n  msg.statusCode = 422;\n  msg.payload = { passed: false, error: 'pipe_artifact_detected' };\n  return [msg, null];\n}\nmsg.statusCode = 200;\nmsg.payload = { passed: true, runtime: 'nodered', stage: 'submission-check' };\nreturn [msg, msg];",
+    "outputs": 2,
+    "wires": [["nr-http-202-response"], ["nr-ntfy-alert"]]
+  },
+  {
+    "id": "nr-in-queue",
+    "type": "http in",
+    "z": "ct-tab-main",
+    "name": "GET /career-tally/queue",
+    "url": "/career-tally/queue",
+    "method": "get",
+    "wires": [["nr-fn-queue-read"]]
+  },
+  {
+    "id": "nr-fn-queue-read",
+    "type": "function",
+    "z": "ct-tab-main",
+    "name": "Tenant-Scoped Queue Query",
+    "func": "msg.requestTimeout = 300000;\nmsg.statusCode = 200;\nmsg.payload = { runtime: 'nodered', stage: 'queue', items: [] };\nreturn msg;",
+    "outputs": 1,
+    "wires": [["nr-http-202-response"]]
+  },
+  {
+    "id": "nr-in-select-apply",
+    "type": "http in",
+    "z": "ct-tab-main",
+    "name": "POST /career-tally/select-apply",
+    "url": "/career-tally/select-apply",
+    "method": "post",
+    "wires": [["nr-fn-select-apply"]]
+  },
+  {
+    "id": "nr-fn-select-apply",
+    "type": "function",
+    "z": "ct-tab-main",
+    "name": "Promote Queue Row + Redis Lock (lock:select:<hash>)",
+    "func": "msg.requestTimeout = 300000;\nconst body = msg.payload || {};\nmsg.redisLockKey = 'lock:select:' + (body.application_id || 'synthetic');\nconst ack = { ...msg, statusCode: 202, payload: { accepted: true, runtime: 'nodered', transition: 'queued_for_apply', lock_key: msg.redisLockKey } };\nreturn [ack, msg];",
+    "outputs": 2,
+    "wires": [["nr-http-202-response"], ["nr-ntfy-alert"]]
+  },
+  {
+    "id": "nr-in-feedback",
+    "type": "http in",
+    "z": "ct-tab-main",
+    "name": "POST /career-tally/feedback",
+    "url": "/career-tally/feedback",
+    "method": "post",
+    "wires": [["nr-fn-feedback"]]
+  },
+  {
+    "id": "nr-fn-feedback",
+    "type": "function",
+    "z": "ct-tab-main",
+    "name": "Record Beta Feedback",
+    "func": "msg.requestTimeout = 300000;\nmsg.statusCode = 202;\nmsg.payload = { accepted: true, runtime: 'nodered', stage: 'feedback' };\nreturn msg;",
+    "outputs": 1,
+    "wires": [["nr-http-202-response"]]
+  },
+  {
+    "id": "nr-http-202-response",
+    "type": "http response",
+    "z": "ct-tab-main",
+    "name": "HTTP Response (202/200/4xx)",
+    "statusCode": "",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "wires": []
+  },
+  {
+    "id": "nr-ntfy-alert",
+    "type": "http request",
+    "z": "ct-tab-main",
+    "name": "Structured ntfy JSON Alert",
+    "method": "POST",
+    "ret": "obj",
+    "url": "${NTFY_URL}/career-tally",
+    "timeout": 300000,
+    "headers": [
+      { "keyType": "other", "keyValue": "Content-Type", "valueType": "other", "valueValue": "application/json" }
+    ],
+    "wires": []
+  }
+]
