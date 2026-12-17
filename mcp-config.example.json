@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "career-tally": {
+      "transport": "streamable-http",
+      "url": "http://127.0.0.1:8787/mcp",
+      "legacySseUrl": "http://127.0.0.1:8787/sse",
+      "headers": {
+        "Authorization": "Bearer replace_with_generated_bearer_token"
+      },
+      "tools": [
+        "career_tally_intake",
+        "career_tally_prepare",
+        "career_tally_check",
+        "career_tally_status",
+        "career_tally_feedback"
+      ]
+    }
+  }
+}

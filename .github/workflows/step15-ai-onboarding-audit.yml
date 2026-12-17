@@ -1,0 +1,36 @@
+name: Step 15 AI Onboarding Pack Audit
+
+on:
+  push:
+    branches: ["main", "feat/step15-ai-onboarding-pack"]
+    paths:
+      - "AGENTS.md"
+      - "CLAUDE.md"
+      - "GEMINI.md"
+      - ".cursorrules"
+      - "skills/career-tally/SKILL.md"
+      - "mcp-config.example.json"
+      - "scripts/audit_step15_ai_onboarding.py"
+      - "tests/test_step15_ai_onboarding.py"
+      - ".github/workflows/step15-ai-onboarding-audit.yml"
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  ai-onboarding-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Step 15 Python unit tests
+        run: python3 -m unittest discover -s tests -p "test_step15_*.py" -v
+
+      - name: Run Step 15 CLI auditor
+        run: python3 scripts/audit_step15_ai_onboarding.py
