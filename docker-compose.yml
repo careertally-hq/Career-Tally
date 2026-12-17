@@ -79,7 +79,7 @@ services:
       - career-intelligence-net
 
   nodered:
-    image: nodered/node-red:4.0
+    image: nodered/node-red:4.1
     profiles: ["nodered"]
     restart: unless-stopped
     depends_on:
