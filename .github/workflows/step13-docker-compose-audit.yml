@@ -1,0 +1,38 @@
+name: Step 13 Dual-Profile Docker Compose & Env Audit
+
+on:
+  push:
+    branches: ["main", "feat/step13-docker-compose-profiles"]
+    paths:
+      - "docker-compose.yml"
+      - ".env.example"
+      - "scripts/audit_docker_compose.py"
+      - "tests/test_step13_docker_compose.py"
+      - ".github/workflows/step13-docker-compose-audit.yml"
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  docker-compose-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate docker compose config (--profile nodered)
+        run: docker compose --env-file .env.example --profile nodered config --quiet
+
+      - name: Validate docker compose config (--profile n8n)
+        run: docker compose --env-file .env.example --profile n8n config --quiet
+
+      - name: Run Step 13 Python unit tests
+        run: python3 -m unittest discover -s tests -p "test_step13_*.py" -v
+
+      - name: Run Step 13 CLI auditor (with Docker Compose verification)
+        run: python3 scripts/audit_docker_compose.py --require-docker
