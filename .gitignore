@@ -179,7 +179,7 @@ cython_debug/
 #  refer to https://docs.cursor.com/context/ignore-files
 .cursorignore
 .cursorindexingignore
-# PorterDojo / Hermes / Local Runtime Hygiene (Stage 5a)
+# self-hosted runtime / Hermes / Local Runtime Hygiene (Stage 5a)
 .env*
 !.env.example
 *.db

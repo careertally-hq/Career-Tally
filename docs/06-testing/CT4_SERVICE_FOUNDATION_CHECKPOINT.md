@@ -31,4 +31,4 @@
 - Compute and validate final rendered artifact bytes, claim manifest and snapshot from trusted source.
 - Complete independent security review before private CKD connection.
 
-No merge, deployment, actual CKD access, PorterDojo changes or Slack publication.
+No merge, deployment, actual CKD access, self-hosted runtime changes or Slack publication.

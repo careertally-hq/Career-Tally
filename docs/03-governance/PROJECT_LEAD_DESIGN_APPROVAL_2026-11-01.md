@@ -14,7 +14,7 @@ Approved direction:
 - Build/test with synthetic data first; no production CKD connection without separate operational authorization.
 
 ## Not authorized
-No permission to merge PRs, elevate draft personal claims, access private CKD, deploy, install PorterDojo workers, change secrets/repository settings, post Slack messages or submit applications. Technical security tests remain required.
+No permission to merge PRs, elevate draft personal claims, access private CKD, deploy, install self-hosted runtime workers, change secrets/repository settings, post Slack messages or submit applications. Technical security tests remain required.
 
 ## Next sequence
 CT2 synthetic tenant-scoped persistence/authorization negative testing → independent security review → CT2 gate, then CT3 exact-version architecture and contract ratification → CT4 development foundation. Treat source-specific governance conflict closure as conditional pending reconciliation of exact approved revision.

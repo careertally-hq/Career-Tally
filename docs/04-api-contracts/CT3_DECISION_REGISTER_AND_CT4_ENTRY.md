@@ -17,7 +17,7 @@ PR #6 SHA 82b9750ffdd942df64561e19fe3a51af50130f57 passed all six workflows: CT3
 | CT3-D07 Artifact approvals | Server-computed exact bytes/manifest/snapshot SHA-256 and durable owner approval ledger | Prevent approval transfer between revisions | CT4/CT9 test acceptance |
 | CT3-D08 Workflow | Job intake → requirement review → Role DNA → evidence matrix → gaps/Evidence Debt → recommendation → human-approved artifact | Implements agreed CKD product direction | Already approved as direction |
 | CT3-D09 Logging | Minimal security/audit metadata, redact private evidence and credentials | Reduce sensitive data exposure | Security acceptance |
-| CT3-D10 Deployment | No deployment selection; GitHub Actions synthetic-only CI | Avoid unapproved PorterDojo work | Separate explicit operational approval |
+| CT3-D10 Deployment | No deployment selection; GitHub Actions synthetic-only CI | Avoid unapproved self-hosted runtime work | Separate explicit operational approval |
 
 ## CT4 executable minimum slice (authorized synthetic development only)
 1. Create an isolated draft feature branch stacked on PR #6.

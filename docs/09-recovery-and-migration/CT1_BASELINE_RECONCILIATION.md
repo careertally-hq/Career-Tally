@@ -32,7 +32,7 @@
 - CT1-D02 (HIGH): Define product-to-CKD boundary and approve ADR-003 with per-object authorization and evidence lineage. ARCHITECTURE/GOVERNANCE DECISION.
 - CT1-D03 (HIGH): Production authentication, tenant isolation, revocation and private-evidence source access are not demonstrated by SQL or synthetic booleans. CT2 IMPLEMENTATION / SECURITY.
 - CT1-D04 (MEDIUM): Historical ADR-002 public/private design vs current product repo PRIVATE; preserve private, any visibility change separately approved.
-- CT1-D05 (MEDIUM): Archive exports, inaccessible Notion evidence, historical branch full audit, PorterDojo runtime and Slack PMO List readbacks remain incomplete; do not infer recovery.
+- CT1-D05 (MEDIUM): Archive exports, inaccessible Notion evidence, historical branch full audit, self-hosted runtime runtime and Slack PMO List readbacks remain incomplete; do not infer recovery.
 - CT1-D06 (MEDIUM): Existing PR stack has owner merge approval outstanding. PR #1→#2→#3→#4 and historical #10→#11. Do not merge without sign-off.
 
 ## Migration disposition
