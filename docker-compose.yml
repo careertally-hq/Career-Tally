@@ -1,0 +1,148 @@
+name: career-tally
+
+networks:
+  career-intelligence-net:
+    driver: bridge
+
+volumes:
+  career_pg_data:
+  career_redis_data:
+  nodered_data:
+  n8n_data:
+
+services:
+  career-postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-America/New_York}
+      POSTGRES_DB: ${POSTGRES_DB:-career_tally}
+      POSTGRES_USER: ${POSTGRES_USER:-career_tally}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-replace_with_local_dev_password}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - career_pg_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-career_tally} -d ${POSTGRES_DB:-career_tally}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - career-intelligence-net
+
+  career-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - career_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - career-intelligence-net
+
+  mcp-proxy:
+    build:
+      context: ./mcp-proxy
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      career-redis:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-America/New_York}
+      MCP_PORT: ${MCP_PORT:-8787}
+      MCP_DAILY_RATE_LIMIT: ${MCP_DAILY_RATE_LIMIT:-100}
+      MCP_TOKENS_JSON: ${MCP_TOKENS_JSON:-}
+      REDIS_URL: redis://career-redis:6379/0
+      WEBHOOK_BASE_URL: ${WEBHOOK_BASE_URL:-http://nodered:1880}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-replace_with_your_llm_api_key}
+      LLM_MODEL: ${LLM_MODEL:-llama3.1}
+    ports:
+      - "127.0.0.1:${MCP_PORT:-8787}:8787"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - career-intelligence-net
+
+  nodered:
+    image: nodered/node-red:4.0
+    profiles: ["nodered"]
+    restart: unless-stopped
+    depends_on:
+      career-postgres:
+        condition: service_healthy
+      career-redis:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-America/New_York}
+      POSTGRES_HOST: career-postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-career_tally}
+      POSTGRES_USER: ${POSTGRES_USER:-career_tally}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-replace_with_local_dev_password}
+      REDIS_URL: redis://career-redis:6379/0
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-replace_with_your_llm_api_key}
+      LLM_MODEL: ${LLM_MODEL:-llama3.1}
+      NTFY_URL: ${NTFY_URL:-https://ntfy.sh}
+      NTFY_TOPIC: ${NTFY_TOPIC:-career-tally-replace-me}
+    ports:
+      - "127.0.0.1:${NODERED_PORT:-1880}:1880"
+    volumes:
+      - nodered_data:/data
+      - ./orchestration/nodered/flows.json:/data/flows.json:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - career-intelligence-net
+
+  n8n:
+    image: n8nio/n8n:latest
+    profiles: ["n8n"]
+    restart: unless-stopped
+    depends_on:
+      career-postgres:
+        condition: service_healthy
+      career-redis:
+        condition: service_healthy
+    environment:
+      GENERIC_TIMEZONE: ${TZ:-America/New_York}
+      TZ: ${TZ:-America/New_York}
+      N8N_HOST: localhost
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: career-postgres
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: ${POSTGRES_DB:-career_tally}
+      DB_POSTGRESDB_USER: ${POSTGRES_USER:-career_tally}
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:-replace_with_local_dev_password}
+      REDIS_URL: redis://career-redis:6379/0
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-replace_with_your_llm_api_key}
+      LLM_MODEL: ${LLM_MODEL:-llama3.1}
+      NTFY_URL: ${NTFY_URL:-https://ntfy.sh}
+      NTFY_TOPIC: ${NTFY_TOPIC:-career-tally-replace-me}
+    ports:
+      - "127.0.0.1:${N8N_PORT:-5678}:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./orchestration/n8n/workflows.json:/home/node/workflows.json:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - career-intelligence-net
