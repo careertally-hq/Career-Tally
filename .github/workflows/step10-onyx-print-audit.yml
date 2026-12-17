@@ -1,0 +1,36 @@
+name: Step 10 Onyx Resume & Print-Audit Gate
+
+on:
+  push:
+    branches: ["main", "feat/step10-*"]
+    paths:
+      - "packages/contracts/onyx-resume.schema.json"
+      - "scripts/pdf_print_audit.py"
+      - "fixtures/synthetic/onyx_*"
+      - "fixtures/synthetic/cover_letter_*"
+      - "tests/test_step10_onyx_print_audit.py"
+      - ".github/workflows/step10-onyx-print-audit.yml"
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  onyx-print-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Step 10 unit tests
+        run: python3 -m unittest discover -s tests -p "test_step10_*.py" -v
+
+      - name: Run Onyx print-audit gate on synthetic fixtures
+        run: |
+          python3 scripts/pdf_print_audit.py \
+            --resume fixtures/synthetic/onyx_resume_synthetic.json \
+            --cover-letter fixtures/synthetic/cover_letter_synthetic.md

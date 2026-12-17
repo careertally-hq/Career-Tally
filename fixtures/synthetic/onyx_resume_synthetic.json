@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0.0",
+  "template": {
+    "engine": "reactive-resume",
+    "template_id": "onyx",
+    "custom_template_ref": null,
+    "custom_template_allowed": true
+  },
+  "layout": {
+    "page_size": "letter",
+    "margin_mm": 14,
+    "max_resume_pages": 2,
+    "strict_no_pipes": true
+  },
+  "basics": {
+    "name": "Alex Rivera",
+    "headline": "Senior Manufacturing Systems Engineer",
+    "email": "alex.rivera.synthetic@example.invalid",
+    "phone": "+1-555-010-0199",
+    "location": "Harrisburg, PA",
+    "summary": "Systems engineer specializing in deterministic workflow automation, quality telemetry, and cross-functional reliability programs."
+  },
+  "work": [
+    {
+      "company": "Northstar Precision Systems (Synthetic)",
+      "position": "Lead Automation Engineer",
+      "start_date": "2022-03",
+      "end_date": null,
+      "highlights": [
+        "Reduced batch verification cycle time by 38 percent through deterministic schema validation and automated regression gates.",
+        "Standardized containerized deployment profiles across Linux and Windows workstations with reproducible audit receipts."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "institution": "Mid-Atlantic Institute of Technology (Synthetic)",
+      "area": "Industrial and Systems Engineering",
+      "study_type": "B.S.",
+      "graduation_year": "2018"
+    }
+  ],
+  "skills": [
+    {
+      "category": "Platform Engineering",
+      "keywords": ["PostgreSQL", "Docker Compose", "Python", "PowerShell", "CI/CD"]
+    }
+  ]
+}
