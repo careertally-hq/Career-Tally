@@ -1,0 +1,36 @@
+name: Employer & Reviewer Readability Feedback
+description: Share quick, non-technical feedback on resume or cover-letter readability and clarity.
+title: "[Readability Feedback] "
+labels: ["feedback", "readability"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve CareerTally's document clarity for employers. No technical background is required.
+        Please keep submissions anonymized and omit real candidate or employer names.
+  - type: dropdown
+    id: role
+    attributes:
+      label: Your perspective (optional)
+      options:
+        - Hiring Manager
+        - Recruiter / Talent Acquisition
+        - Career Coach / Mentor
+        - Job Seeker
+        - Self-Hoster / Developer
+    validations:
+      required: false
+  - type: textarea
+    id: feedback
+    attributes:
+      label: What stood out as clear, helpful, confusing, or missing?
+      placeholder: Example — The single-column hierarchy was easy to scan in 15 seconds; I would love slightly tighter spacing between role dates and summaries.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I have removed personal, candidate-identifying, and employer-confidential details from this submission.
+          required: true

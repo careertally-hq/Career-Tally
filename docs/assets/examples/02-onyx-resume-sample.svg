@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 660" width="760" height="660" role="img" aria-label="Synthetic 1-page Onyx Resume snapshot produced by CareerTally">
+  <rect width="760" height="660" fill="#F8FAFC"/>
+  <rect x="34" y="24" width="692" height="612" rx="4" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+
+  <!-- Top audit ribbon -->
+  <rect x="520" y="42" width="184" height="26" rx="4" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.2"/>
+  <text x="612" y="59" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600" fill="#115E59">ONYX AUDIT: PASS (1 PG)</text>
+
+  <!-- Header -->
+  <text x="64" y="66" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="26" font-weight="700" fill="#0F172A">Jordan Rivera</text>
+  <text x="64" y="90" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#115E59">Senior Platform &amp; Data Reliability Engineer</text>
+  <text x="64" y="112" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12.5" fill="#475569">Pittsburgh, PA  •  jordan.rivera@example.com  •  github.com/example-jrivera  •  SYNTHETIC SAMPLE</text>
+  <line x1="64" y1="128" x2="696" y2="128" stroke="#0F172A" stroke-width="1.5"/>
+
+  <!-- Summary -->
+  <text x="64" y="156" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600" fill="#0F172A">SUMMARY</text>
+  <text x="64" y="178" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#334155">Infrastructure engineer focused on PostgreSQL reliability, self-hosted container stacks, and automated</text>
+  <text x="64" y="198" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#334155">release verification. Every metric below traces directly to verified career ledger records.</text>
+
+  <!-- Experience -->
+  <line x1="64" y1="218" x2="696" y2="218" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="64" y="242" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600" fill="#0F172A">EXPERIENCE</text>
+
+  <text x="64" y="268" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#0F172A">Senior Platform Engineer — Northstar Logistics</text>
+  <text x="696" y="268" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#475569">2023 – Present</text>
+  <text x="76" y="292" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#334155">•  Led zero-downtime migration of 53 PostgreSQL tables across a 4-person platform ops team.</text>
+  <text x="76" y="314" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#334155">•  Enforced fail-closed Row-Level Security across multi-tenant analytics schemas, passing 100% of CI gates.</text>
+  <text x="76" y="336" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#334155">•  Cut clean-environment bootstrap time from 14 minutes to 55 seconds via reproducible Docker Compose profiles.</text>
+
+  <text x="64" y="376" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#0F172A">Systems Engineer — Beacon Cloud Systems</text>
+  <text x="696" y="376" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#475569">2020 – 2023</text>
+  <text x="76" y="400" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#334155">•  Automated nightly backup verification and checksum manifests across 18 Linux and Windows nodes.</text>
+  <text x="76" y="422" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#334155">•  Built Node-RED operational intake workflows eliminating manual ticket triage for 6 internal engineering teams.</text>
+
+  <!-- Verified Core Skills -->
+  <line x1="64" y1="448" x2="696" y2="448" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="64" y="472" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="600" fill="#0F172A">EVIDENCE-BACKED SKILLS</text>
+  <text x="64" y="496" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#334155">Data &amp; Security: PostgreSQL 18, pgvector, Row-Level Security (RLS), Redis, SQL migrations</text>
+  <text x="64" y="518" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#334155">Runtime &amp; Automation: Docker Compose, Node-RED, Python 3, PowerShell 7, GitHub Actions, MCP</text>
+
+  <!-- Footer -->
+  <line x1="64" y1="560" x2="696" y2="560" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="64" y="586" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#475569">Synthetic fixture only • Zero real candidate PII • Single-column ATS layout inspired by Reactive Resume Onyx</text>
+  <text x="64" y="608" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#115E59">Deterministic checks: 0 pipe characters • 0 placeholder tokens • 1-page print bound verified</text>
+</svg>
