@@ -25,7 +25,7 @@ SECRET_PATTERNS = [
 ]
 ENV_REF_RE = re.compile(r"\$\{([A-Z0-9_]+)(?::-[^}]*)?\}")
 
-REQUIRED_SERVICES = ("career-postgres", "career-redis", "mcp-proxy", "nodered", "n8n")
+REQUIRED_SERVICES = ("career-postgres", "career-redis", "mcp-proxy", "nodered")
 REQUIRED_LLM_VARS = ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL")
 
 
@@ -156,14 +156,14 @@ def audit_compose_and_env(
 
     has_docker = shutil.which("docker") is not None
     if has_docker:
-        for profile in ("nodered", "n8n"):
+        for profile in ("nodered",):
             ok, msg = run_docker_compose_config(compose_path, env_path, profile)
             docker_results[profile] = msg
             if not ok:
                 errors.append(f"docker compose --profile {profile} config failed: {msg}")
     else:
         docker_results["nodered"] = "SKIPPED_NO_DOCKER"
-        docker_results["n8n"] = "SKIPPED_NO_DOCKER"
+        pass
         if require_docker:
             errors.append("docker CLI not found in PATH (--require-docker enabled)")
 

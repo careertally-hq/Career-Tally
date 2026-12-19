@@ -32,3 +32,51 @@ git diff --check
 ```
 
 Node tests use synthetic fixtures and include temporary loopback listeners. SQL tests require a separately isolated PostgreSQL environment; use the existing workflow definitions and their documented limitations. No private credentials or CKD data are needed for the local checks above.
+
+## Optional Self-Hosted Integrations
+
+CareerTally ships with **Node-RED** (Apache 2.0) as its default OSI-permissive orchestration runtime. If you prefer **n8n** for personal, non-commercial, or internal self-hosted use, see the separate companion overlay at [careertally-hq/Career-Tally-n8n](https://github.com/careertally-hq/Career-Tally-n8n) (governed separately by n8n's Sustainable Use License).
+
+## How CareerTally Learns From You (Evidence & Validation Process Flows)
+
+CareerTally does not hallucinate skills or invent resume metrics. Instead, it builds a **verified, evidence-grounded profile** by ingesting your existing career artifacts, spotting gaps or unquantified claims, and running a structured validation questionnaire before storing ground truth in PostgreSQL 18 (`pgvector`).
+
+### 1. Onboarding, Skill Validation & Continuous Learning Loop
+
+```mermaid
+flowchart TD
+    A["Career Inputs: Existing Resumes (PDF/DOCX/JSON), LinkedIn Export, Portfolio & Certifications"] --> B["Structured Ingestion & Claim Normalization"]
+    B --> C["Gap & Ambiguity Detector (Flags Vague Metrics, Unverified Skills, Missing Scope)"]
+    C --> D["Adaptive Validation Questionnaire (Targeted Follow-Up Questions for You)"]
+    D --> E["Human-in-the-Loop Confirmation (Real Outcomes, Tools, Dates & Constraints)"]
+    E --> F["PostgreSQL 18 + pgvector Evidence Ledger (Versioned & RLS-Isolated)"]
+    F --> G["Ongoing Learning Loop (New Projects, Interview Debriefs & Outcome Feedback)"]
+    G --> B
+```
+
+- **Resume & Artifact Ingestion:** Parses existing resumes, project write-ups, and certification records into atomic, traceable career claims (role, organization, dates, tools, and measurable outcomes).
+- **LinkedIn & Public Profile Alignment:** Cross-checks LinkedIn experience timelines, titles, and skill endorsements against your internal evidence ledger so dates, titles, and scope stay consistent across every channel.
+- **Adaptive Validation Questionnaire:** Whenever a skill lacks proof or a bullet lacks concrete impact (e.g., missing team size, budget, or before/after metrics), CareerTally generates a focused questionnaire to capture the real facts directly from you—never guessing.
+- **Continuous Feedback Learning:** Every interview debrief, recruiter question, and application outcome (`POST /career-tally/feedback`) feeds back into the ledger so future tailoring gets sharper and more accurate over time.
+
+### 2. Job Intake to Print-Audited Application Package
+
+```mermaid
+flowchart LR
+    J["Job Posting Intake (POST /career-tally/intake)"] --> M["Evidence Retrieval & Skill-Gap Scoring (pgvector + Verified Ledger)"]
+    M --> T["Grounded Tailoring (Zero Invented Metrics)"]
+    T --> R["Reactive Resume Onyx Layout & Rendering"]
+    R --> P["Deterministic Print-Audit Gate (pdf_print_audit.py: 0 Pipes, 1-Page Cover Letter)"]
+    P -->|Pass| H["Human Review & Approval"]
+    P -->|Fail| T
+    H --> S["Application Logged & Feedback Captured"]
+    S --> M
+```
+
+## Architecture Decision Records (ADRs)
+
+Key design trade-offs—including the Private-First dual-repo boundary, PostgreSQL 18 fail-closed RLS, OSI-permissive core runtime separation, Onyx print-audit gating, and model-agnostic MCP routing—are documented in **[docs/adr/](./docs/adr/README.md)**.
+
+## Acknowledgments & Inspiration
+
+A special shoutout to **[Reactive Resume](https://github.com/AmruthPillai/Reactive-Resume)** (created by Amruth Pillai) and its **Onyx** template design philosophy. Reactive Resume's clean, open-source, structured-JSON approach to ATS-friendly resume architecture directly inspired CareerTally's Onyx layout standards and deterministic print-audit pipeline.

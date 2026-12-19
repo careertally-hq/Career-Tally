@@ -28,8 +28,6 @@ jobs:
       - name: Validate docker compose config (--profile nodered)
         run: docker compose --env-file .env.example --profile nodered config --quiet
 
-      - name: Validate docker compose config (--profile n8n)
-        run: docker compose --env-file .env.example --profile n8n config --quiet
 
       - name: Run Step 13 Python unit tests
         run: python3 -m unittest discover -s tests -p "test_step13_*.py" -v
