@@ -8,8 +8,6 @@ volumes:
   career_pg_data:
   career_redis_data:
   nodered_data:
-  n8n_data:
-
 services:
   career-postgres:
     image: pgvector/pgvector:pg18
@@ -111,39 +109,3 @@ services:
     networks:
       - career-intelligence-net
 
-  n8n:
-    image: n8nio/n8n:latest
-    profiles: ["n8n"]
-    restart: unless-stopped
-    depends_on:
-      career-postgres:
-        condition: service_healthy
-      career-redis:
-        condition: service_healthy
-    environment:
-      GENERIC_TIMEZONE: ${TZ:-America/New_York}
-      TZ: ${TZ:-America/New_York}
-      N8N_HOST: localhost
-      N8N_PORT: 5678
-      N8N_PROTOCOL: http
-      DB_TYPE: postgresdb
-      DB_POSTGRESDB_HOST: career-postgres
-      DB_POSTGRESDB_PORT: 5432
-      DB_POSTGRESDB_DATABASE: ${POSTGRES_DB:-career_tally}
-      DB_POSTGRESDB_USER: ${POSTGRES_USER:-career_tally}
-      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:-replace_with_local_dev_password}
-      REDIS_URL: redis://career-redis:6379/0
-      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
-      LLM_API_KEY: ${LLM_API_KEY:-replace_with_your_llm_api_key}
-      LLM_MODEL: ${LLM_MODEL:-llama3.1}
-      NTFY_URL: ${NTFY_URL:-https://ntfy.sh}
-      NTFY_TOPIC: ${NTFY_TOPIC:-career-tally-replace-me}
-    ports:
-      - "127.0.0.1:${N8N_PORT:-5678}:5678"
-    volumes:
-      - n8n_data:/home/node/.n8n
-      - ./orchestration/n8n/workflows.json:/home/node/workflows.json:ro
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    networks:
-      - career-intelligence-net

@@ -32,3 +32,7 @@ git diff --check
 ```
 
 Node tests use synthetic fixtures and include temporary loopback listeners. SQL tests require a separately isolated PostgreSQL environment; use the existing workflow definitions and their documented limitations. No private credentials or CKD data are needed for the local checks above.
+
+## Optional Self-Hosted Integrations
+
+CareerTally ships with **Node-RED** (Apache 2.0) as its default OSI-permissive orchestration runtime. If you prefer **n8n** for personal, non-commercial, or internal self-hosted use, see the separate companion overlay at [careertally-hq/Career-Tally-n8n](https://github.com/careertally-hq/Career-Tally-n8n) (governed separately by n8n's Sustainable Use License).

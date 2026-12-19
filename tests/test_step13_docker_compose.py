@@ -17,15 +17,13 @@ class Step13DockerComposeAuditTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "PASS", result["errors"])
         self.assertEqual(result["error_count"], 0)
-        for svc in ("career-postgres", "career-redis", "mcp-proxy", "nodered", "n8n"):
+        for svc in ("career-postgres", "career-redis", "mcp-proxy", "nodered"):
             self.assertIn(svc, result["services"])
 
     def test_dual_profile_isolation_and_mounts(self) -> None:
         services = auditor.extract_service_blocks((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
         self.assertIn('profiles: ["nodered"]', services["nodered"])
         self.assertIn("./orchestration/nodered/flows.json:/data/flows.json:ro", services["nodered"])
-        self.assertIn('profiles: ["n8n"]', services["n8n"])
-        self.assertIn("./orchestration/n8n/workflows.json:/home/node/workflows.json:ro", services["n8n"])
         self.assertNotIn("profiles:", services["career-postgres"])
         self.assertNotIn("profiles:", services["career-redis"])
 
