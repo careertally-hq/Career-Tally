@@ -22,7 +22,7 @@ services:
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - career_pg_data:/var/lib/postgresql/data
+      - career_pg_data:/var/lib/postgresql
       - ./migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-career_tally} -d ${POSTGRES_DB:-career_tally}"]
@@ -58,7 +58,7 @@ services:
         condition: service_healthy
     environment:
       TZ: ${TZ:-America/New_York}
-      MCP_PORT: ${MCP_PORT:-8787}
+      MCP_PORT: 8787
       MCP_DAILY_RATE_LIMIT: ${MCP_DAILY_RATE_LIMIT:-100}
       MCP_TOKENS_JSON: ${MCP_TOKENS_JSON:-}
       REDIS_URL: redis://career-redis:6379/0
