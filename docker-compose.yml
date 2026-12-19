@@ -12,7 +12,7 @@ volumes:
 
 services:
   career-postgres:
-    image: postgres:18-alpine
+    image: pgvector/pgvector:pg18
     restart: unless-stopped
     environment:
       TZ: ${TZ:-America/New_York}
@@ -59,6 +59,7 @@ services:
     environment:
       TZ: ${TZ:-America/New_York}
       MCP_PORT: 8787
+      MCP_BIND_PORT: 8787
       MCP_DAILY_RATE_LIMIT: ${MCP_DAILY_RATE_LIMIT:-100}
       MCP_TOKENS_JSON: ${MCP_TOKENS_JSON:-}
       REDIS_URL: redis://career-redis:6379/0
