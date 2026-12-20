@@ -67,7 +67,7 @@ services:
     build:
       context: .
       dockerfile: apps/career-api/Dockerfile
-    image: porterdojo/career-api:latest
+    image: career-tally/career-api:latest
     restart: unless-stopped
     depends_on:
       career-postgres:
@@ -98,7 +98,7 @@ services:
     build:
       context: apps/career-web
       dockerfile: Dockerfile
-    image: porterdojo/career-web:latest
+    image: career-tally/career-web:latest
     restart: unless-stopped
     depends_on:
       career-api:
