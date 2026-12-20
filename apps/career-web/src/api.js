@@ -1,3 +1,5 @@
+import { getRuntimeConfig } from './runtimeConfig.js';
+
 export const QUEUE_STATES = [
   'discovered',
   'audited',
@@ -29,16 +31,17 @@ export const ARTIFACT_TYPES = [
   'OTHER'
 ];
 
+function buildUrl(path) {
+  const { apiBaseUrl } = getRuntimeConfig();
+  return `${apiBaseUrl}${path}`;
+}
+
 async function requestJson(path, { token = '', method = 'GET', body } = {}) {
   const headers = {};
-  if (token) {
-    headers.authorization = `Bearer ${token}`;
-  }
-  if (body !== undefined) {
-    headers['content-type'] = 'application/json';
-  }
+  if (token) headers.authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['content-type'] = 'application/json';
 
-  const res = await fetch(path, {
+  const res = await fetch(buildUrl(path), {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined
@@ -58,7 +61,6 @@ async function requestJson(path, { token = '', method = 'GET', body } = {}) {
     err.payload = payload;
     throw err;
   }
-
   return payload;
 }
 

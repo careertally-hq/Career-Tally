@@ -1,0 +1,98 @@
+name: career-tally
+
+services:
+  career-postgres:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    shm_size: 256mb
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-career_tally}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PGDATA: /var/lib/postgresql/18/docker
+      TZ: ${TZ:-America/New_York}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-career_tally}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+
+  career-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        exec redis-server \
+          --appendonly yes \
+          --requirepass "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}" \
+          --maxmemory 256mb \
+          --maxmemory-policy noeviction
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"${REDIS_PASSWORD}\" redis-cli -h 127.0.0.1 ping | grep -qx PONG"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    security_opt:
+      - no-new-privileges:true
+
+  career-api:
+    build:
+      context: .
+      dockerfile: apps/career-api/Dockerfile
+    image: porterdojo/career-api:latest
+    restart: unless-stopped
+    depends_on:
+      career-postgres:
+        condition: service_healthy
+      career-redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "8000"
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@career-postgres:5432/${POSTGRES_DB:-career_tally}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@career-redis:6379
+      REDIS_REQUIRED: ${REDIS_REQUIRED:-false}
+      CAREER_API_TOKEN: ${CAREER_API_TOKEN:?Set CAREER_API_TOKEN in .env}
+      CAREER_DEFAULT_TENANT: ${CAREER_DEFAULT_TENANT:-default}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+      AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
+      MIGRATIONS_DIR: /app/migrations
+    ports:
+      - "${API_PORT:-3055}:8000"
+    security_opt:
+      - no-new-privileges:true
+
+  career-web:
+    build:
+      context: apps/career-web
+      dockerfile: Dockerfile
+    image: porterdojo/career-web:latest
+    restart: unless-stopped
+    depends_on:
+      career-api:
+        condition: service_healthy
+    environment:
+      API_UPSTREAM: ${API_UPSTREAM:-http://career-api:8000}
+      API_BASE_URL: ${API_BASE_URL:-}
+      APP_TITLE: ${APP_TITLE:-Career Tally — Obsidian Telemetry}
+      FEATURE_FLAGS_JSON: ${FEATURE_FLAGS_JSON:-{}}
+    ports:
+      - "${WEB_PORT:-3051}:8080"
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  postgres_data:
+  redis_data:

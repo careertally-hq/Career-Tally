@@ -1,14 +1,19 @@
 import { loadConfig } from './config.mjs';
 import { createDatabasePool } from './db.mjs';
 import { createCareerApiRouter } from './handlers.mjs';
+import { runMigrations } from './migrate.mjs';
 import { createOptionalRedis } from './redis.mjs';
 import { createCareerApiServer } from './server.mjs';
 
 async function main() {
   const config = loadConfig();
   const pool = createDatabasePool(config.databaseUrl);
-  const redisClient = await createOptionalRedis(config.redisUrl);
+  await runMigrations(pool, {
+    migrationsDir: config.migrationsDir,
+    autoMigrate: config.autoMigrate
+  });
 
+  const redisClient = await createOptionalRedis(config.redisUrl);
   const router = createCareerApiRouter({
     pool,
     tokenEntries: config.tokenEntries,
@@ -17,7 +22,11 @@ async function main() {
     redisRequired: config.redisRequired
   });
 
-  const server = createCareerApiServer(router);
+  const server = createCareerApiServer(router, {
+    corsAllowedOrigins: config.corsAllowedOrigins,
+    trustProxy: config.trustProxy
+  });
+
   server.listen(config.port, config.host, () => {
     console.log(
       JSON.stringify({
@@ -25,6 +34,9 @@ async function main() {
         host: config.host,
         port: config.port,
         redis_configured: Boolean(config.redisUrl),
+        cors_origins: config.corsAllowedOrigins.length,
+        trust_proxy: config.trustProxy,
+        auto_migrate: config.autoMigrate,
         human_submit_required: true
       })
     );
@@ -32,9 +44,7 @@ async function main() {
 
   const shutdown = async () => {
     server.close();
-    if (redisClient?.isOpen) {
-      await redisClient.quit().catch(() => {});
-    }
+    if (redisClient?.isOpen) await redisClient.quit().catch(() => {});
     await pool.end().catch(() => {});
     process.exit(0);
   };

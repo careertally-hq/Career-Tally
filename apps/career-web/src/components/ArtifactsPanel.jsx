@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ARTIFACT_TYPES, api } from '../api.js';
+import { EmptyState, PanelHeader, StatusBanner } from './ui.jsx';
 
 export function ArtifactsPanel({ token }) {
   const [artifactType, setArtifactType] = useState('RESUME');
@@ -53,9 +54,28 @@ export function ArtifactsPanel({ token }) {
     }
   }
 
+  if (!token) {
+    return (
+      <div className="space-y-4">
+        <PanelHeader
+          title={<>Draft Governed Artifact (<code className="text-cyan-300">app.career_artifact</code>)</>}
+          subtitle={
+            <>
+              Append-only SHA-256 artifact ledger. Claim-linked drafts enforce approved + <code className="text-emerald-300">public_safe</code> claims.
+            </>
+          }
+        />
+        <EmptyState
+          title="Authentication required"
+          description="Enter a Bearer token in the header to draft or approve governed artifacts."
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <form onSubmit={handleDraft} className="space-y-3 rounded-lg border border-slate-800 bg-[#0f131c] p-4">
+      <form onSubmit={handleDraft} className="space-y-3 rounded-lg border border-slate-800 bg-surface p-4">
         <h2 className="text-sm font-semibold tracking-wide text-slate-100">
           Draft Governed Artifact (<code className="text-cyan-300">app.career_artifact</code>)
         </h2>
@@ -69,7 +89,7 @@ export function ArtifactsPanel({ token }) {
             <select
               value={artifactType}
               onChange={(e) => setArtifactType(e.target.value)}
-              className="mt-1 w-full rounded border border-slate-700 bg-[#090b10] px-2.5 py-1.5 font-mono text-xs text-slate-100"
+              className="mt-1 w-full rounded border border-slate-700 bg-obsidian px-2.5 py-1.5 font-mono text-xs text-slate-100"
             >
               {ARTIFACT_TYPES.map((t) => (
                 <option key={t} value={t}>{t}</option>
@@ -83,7 +103,7 @@ export function ArtifactsPanel({ token }) {
               value={queueId}
               onChange={(e) => setQueueId(e.target.value)}
               placeholder="uuid (overrides generic purpose)"
-              className="mt-1 w-full rounded border border-slate-700 bg-[#090b10] px-2.5 py-1.5 font-mono text-xs text-slate-100 placeholder:text-slate-600"
+              className="mt-1 w-full rounded border border-slate-700 bg-obsidian px-2.5 py-1.5 font-mono text-xs text-slate-100 placeholder:text-slate-600"
             />
           </div>
         </div>
@@ -96,7 +116,7 @@ export function ArtifactsPanel({ token }) {
               required
               value={genericPurpose}
               onChange={(e) => setGenericPurpose(e.target.value)}
-              className="mt-1 w-full rounded border border-slate-700 bg-[#090b10] px-2.5 py-1.5 font-mono text-xs text-slate-100"
+              className="mt-1 w-full rounded border border-slate-700 bg-obsidian px-2.5 py-1.5 font-mono text-xs text-slate-100"
             />
           </div>
         )}
@@ -108,7 +128,7 @@ export function ArtifactsPanel({ token }) {
             value={claimId}
             onChange={(e) => setClaimId(e.target.value)}
             placeholder="uuid from app.claim"
-            className="mt-1 w-full rounded border border-slate-700 bg-[#090b10] px-2.5 py-1.5 font-mono text-xs text-slate-100 placeholder:text-slate-600"
+            className="mt-1 w-full rounded border border-slate-700 bg-obsidian px-2.5 py-1.5 font-mono text-xs text-slate-100 placeholder:text-slate-600"
           />
         </div>
 
@@ -120,37 +140,34 @@ export function ArtifactsPanel({ token }) {
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder="Paste tailored resume bullet or cover note..."
-            className="mt-1 w-full rounded border border-slate-700 bg-[#090b10] px-2.5 py-1.5 font-mono text-xs text-slate-100 placeholder:text-slate-600"
+            className="mt-1 w-full rounded border border-slate-700 bg-obsidian px-2.5 py-1.5 font-mono text-xs text-slate-100 placeholder:text-slate-600"
           />
         </div>
 
-        {error && (
-          <div className="rounded border border-rose-500/30 bg-rose-500/10 p-2 font-mono text-xs text-rose-300">
-            {error}
-          </div>
-        )}
+        <StatusBanner tone="danger">{error}</StatusBanner>
 
         <button
           type="submit"
-          disabled={busy || !token || !content.trim()}
+          disabled={busy || !content.trim()}
           className="w-full rounded-md border border-cyan-500/40 bg-cyan-500/15 px-3 py-2 font-mono text-xs font-medium text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-40"
         >
           {busy ? 'Hashing & Saving...' : 'Create Append-Only Draft'}
         </button>
       </form>
 
-      <div className="space-y-4 rounded-lg border border-slate-800 bg-[#0f131c] p-4">
+      <div className="space-y-4 rounded-lg border border-slate-800 bg-surface p-4">
         <h3 className="font-mono text-xs uppercase tracking-wider text-slate-300">
           Exact-Hash Human Approval Gate (GR-04)
         </h3>
 
         {!draftResult ? (
-          <p className="font-mono text-xs text-slate-500">
-            Create a draft on the left to inspect its SHA-256 digests and record a human approval entry.
-          </p>
+          <EmptyState
+            title="No active draft"
+            description="Create a draft on the left to inspect its SHA-256 digests and record human approval."
+          />
         ) : (
           <div className="space-y-3">
-            <div className="rounded border border-slate-800 bg-[#090b10] p-3 font-mono text-[11px] text-slate-300">
+            <div className="rounded border border-slate-800 bg-obsidian p-3 font-mono text-[11px] text-slate-300">
               <div>artifact_id: <span className="text-cyan-300">{draftResult.artifact_id}</span></div>
               <div>lifecycle: <span className="text-amber-300">{draftResult.lifecycle}</span></div>
               <div className="truncate">content_sha256: {draftResult.content_sha256}</div>
@@ -167,7 +184,7 @@ export function ArtifactsPanel({ token }) {
                 value={approvedBy}
                 onChange={(e) => setApprovedBy(e.target.value)}
                 placeholder="human-reviewer-name"
-                className="w-full rounded border border-slate-700 bg-[#090b10] px-2.5 py-1.5 font-mono text-xs text-slate-100 placeholder:text-slate-600"
+                className="w-full rounded border border-slate-700 bg-obsidian px-2.5 py-1.5 font-mono text-xs text-slate-100 placeholder:text-slate-600"
               />
               <button
                 type="submit"
@@ -179,11 +196,11 @@ export function ArtifactsPanel({ token }) {
             </form>
 
             {approvalResult && (
-              <div className="rounded border border-emerald-500/30 bg-emerald-500/10 p-3 font-mono text-[11px] text-emerald-200">
+              <StatusBanner tone="ok" className="text-[11px]">
                 <div>status: {approvalResult.lifecycle}</div>
                 <div>approved_by: {approvalResult.approved_by}</div>
                 <div>human_submit_required: {String(approvalResult.human_submit_required)}</div>
-              </div>
+              </StatusBanner>
             )}
           </div>
         )}
