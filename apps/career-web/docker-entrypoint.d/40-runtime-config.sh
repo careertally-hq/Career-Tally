@@ -4,7 +4,9 @@ set -eu
 API_UPSTREAM="${API_UPSTREAM:-http://career-api:8000}"
 API_BASE_URL="${API_BASE_URL:-}"
 APP_TITLE="${APP_TITLE:-Career Tally — Obsidian Telemetry}"
-FEATURE_FLAGS_JSON="${FEATURE_FLAGS_JSON:-{}}"
+if [ -z "${FEATURE_FLAGS_JSON:-}" ]; then
+  FEATURE_FLAGS_JSON='{}'
+fi
 
 export API_UPSTREAM
 envsubst '${API_UPSTREAM}' < /etc/nginx/templates/default.conf.template > /etc/nginx/conf.d/default.conf
