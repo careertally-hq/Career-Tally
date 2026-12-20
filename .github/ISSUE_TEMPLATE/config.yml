@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Employer & Reviewer Readability Feedback
+    url: https://github.com/careertally-hq/Career-Tally/discussions
+    about: Hiring managers, recruiters, and career professionals sharing layout or readability feedback (no coding jargon required).
+  - name: Self-Hosting Q&A and Community Discussions
+    url: https://github.com/careertally-hq/Career-Tally/discussions
+    about: Ask Docker Compose, PostgreSQL 18, Node-RED, or MCP proxy setup questions.
+  - name: Private Support & Commercial Licensing
+    url: https://github.com/careertally-hq/Career-Tally/blob/main/SUPPORT.md
+    about: Reach the maintainer privately for confidential feedback or commercial licensing inquiries.

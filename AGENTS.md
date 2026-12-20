@@ -1,17 +1,26 @@
-# Agent working contract
+# CareerTally — Universal AI Agent Guide (`AGENTS.md`)
 
-Applies to all agents and contributors. A0 coordinates A1 archaeology, A2 CKD governance, A3 product, A4 engineering, A5 operations, A6 security, A7 docs, A8 QA, A9 integrations, and A10 independent change audit. These are **logical roles**, not evidence of autonomous agents having run.
+CareerTally is a self-hosted, evidence-grounded job search and application preparation platform backed by PostgreSQL 18, Redis 7, dual-runtime workflow orchestration (Node-RED or n8n), and an authenticated Streamable HTTP MCP proxy.
 
-For each task record objective, branch/repository, sources, permissions, exclusions, dependencies, acceptance criteria, tests, deliverables, and approvals. Use isolated branches; avoid concurrent edits of the same file. Record actual tests and evidence, not simulated success.
+## Core Architecture
+- **Database (`career-postgres`):** PostgreSQL 18 schema (migrations `0001`–`0006` + `0007`) with `tester_id` multi-tenant Row-Level Security (`RLS`), immutable `preserve_history` triggers, and Stage 14a queue tables (`career_tally_watchlist`, `career_tally_queue`, `career_tally_queue_event`).
+- **Cache & Locks (`career-redis`):** Redis 7 backing distributed stage locks (`lock:intake:<hash>`, `lock:prepare:<hash>`, `lock:select:<hash>`) and per-tester MCP daily rate limits.
+- **Dual-Runtime Orchestration (`--profile nodered` or `--profile n8n`):** 1:1 webhook parity across:
+  - `POST /career-tally/intake` (HTTP `202` async split)
+  - `POST /career-tally/prepare` (HTTP `202` async split)
+  - `POST /career-tally/submission-check` (deterministic pre-filter)
+  - `GET /career-tally/queue`
+  - `POST /career-tally/select-apply`
+  - `POST /career-tally/feedback`
+- **MCP Proxy (`mcp-proxy/`):** Streamable HTTP (`/mcp`) and legacy `/sse` endpoints on `http://127.0.0.1:8787` with per-tester Bearer token authentication (`mcp-config.example.json`).
 
-## Non-negotiable restrictions
+## Non-Negotiable Guardrails
+1. **Evidence-Only Claims:** Every resume bullet, metric, or cover-letter claim must trace to verified user evidence. Never fabricate experience, titles, dates, or metrics.
+2. **Human-in-the-Loop Submission:** Always enforce `human_submit_required: true`. Never auto-submit job applications without explicit human approval.
+3. **Reactive Resume Onyx Print-Audit Gate:** Resumes and cover letters must pass `scripts/pdf_print_audit.py` with zero pipe (`|`) artifacts, strict 1-page cover letter bounds, and valid `packages/contracts/onyx-resume.schema.json` structure.
+4. **Sanitization & Secrets Hygiene:** Never commit `.env` files, API keys, private LAN IPs, or personal PII into this repository. Use `.env.example` placeholders and synthetic fixtures only.
 
-- Never fabricate career facts, completion metrics, credentials, employer authority, implemented software, or deployed capabilities.
-- Never migrate, change, or expose immutable CKD evidence without explicit approval.
-- Do not place personal records, API keys, infrastructure credentials, proprietary client data, or raw logs in PRs, issues, Slack or examples.
-- Do not merge, deploy, publish, install integrations, widen permissions, or change canonical governance without explicit approval.
-- Treat documentation as documentation; code and test outcomes require separate evidence.
-- Mark status as VERIFIED, IMPLEMENTED, TESTED, APPROVED, PROPOSED, HISTORICAL, BLOCKED or UNKNOWN; each applies to a specific claim.
-- Human approval is mandatory before issuing external applications, recruiter messages, or public examples.
-
-No technology stack is ratified merely by being mentioned in historical plans. Run only commands that actually exist; otherwise report NOT RUN.
+## Quickstart (< 10 Minutes)
+- **macOS / Linux / Unraid:** `./scripts/bootstrap.sh --mode public --runtime nodered --ai gemini`
+- **Windows 11 / WSL2:** `pwsh -ExecutionPolicy Bypass -File .\scripts\bootstrap.ps1 -Mode public -Runtime nodered -Ai antigravity`
+- See `docs/hosting/` for OS-specific setup and `skills/career-tally/SKILL.md` for portable agent workflows.

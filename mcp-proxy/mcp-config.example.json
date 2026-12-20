@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "career-tally": {
+      "transport": "streamable-http",
+      "url": "http://localhost:8088/mcp",
+      "legacySseUrl": "http://localhost:8088/sse",
+      "headers": {
+        "Authorization": "Bearer REPLACE_WITH_PER_TESTER_TOKEN"
+      }
+    }
+  }
+}

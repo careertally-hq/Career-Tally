@@ -1,0 +1,55 @@
+name: Step 14 Cross-OS Bootstrap & Hosting Guides Audit
+
+on:
+  push:
+    branches: ["main", "feat/step14-cross-os-bootstrap"]
+    paths:
+      - "docs/hosting/**"
+      - "scripts/bootstrap.*"
+      - "scripts/audit_step14_bootstrap.py"
+      - "tests/test_step14_cross_os_bootstrap.py"
+      - ".github/workflows/step14-cross-os-bootstrap.yml"
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  bootstrap-lint-and-dry-run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify bootstrap.sh SHA-256 checksum
+        run: (cd scripts && sha256sum -c bootstrap.sh.sha256)
+
+      - name: Lint bootstrap.sh with ShellCheck
+        run: shellcheck -S warning scripts/bootstrap.sh
+
+      - name: Dry-run bootstrap.sh (nodered and n8n profiles)
+        run: |
+          bash -n scripts/bootstrap.sh
+          bash scripts/bootstrap.sh --mode public --runtime nodered --ai gemini --dry-run
+          bash scripts/bootstrap.sh --mode public --runtime n8n --ai claude --dry-run
+
+      - name: Lint and dry-run bootstrap.ps1 with PowerShell & PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser
+          $findings = Invoke-ScriptAnalyzer -Path scripts/bootstrap.ps1 -Severity Error,Warning
+          if ($findings) {
+            $findings | Format-Table -AutoSize
+            throw "PSScriptAnalyzer reported warnings or errors."
+          }
+          & ./scripts/bootstrap.ps1 -Mode public -Runtime nodered -Ai antigravity -DryRun
+          & ./scripts/bootstrap.ps1 -Mode public -Runtime n8n -Ai gemini -DryRun
+
+      - name: Run Step 14 Python unit tests & CLI auditor
+        run: |
+          python3 -m unittest discover -s tests -p "test_step14_*.py" -v
+          python3 scripts/audit_step14_bootstrap.py

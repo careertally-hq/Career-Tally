@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 340" width="920" height="340" role="img" aria-label="Self-hosted Docker Compose quickstart and health check snapshot">
+  <rect width="920" height="340" fill="#0F172A" rx="8"/>
+  <circle cx="28" cy="24" r="6" fill="#EF4444"/>
+  <circle cx="48" cy="24" r="6" fill="#F59E0B"/>
+  <circle cx="68" cy="24" r="6" fill="#10B981"/>
+  <text x="460" y="28" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5" fill="#94A3B8">CareerTally Self-Hosted Stack — Clean-Clone Rehearsal (Linux / macOS / Windows)</text>
+  <line x1="0" y1="44" x2="920" y2="44" stroke="#1E293B" stroke-width="1"/>
+
+  <text x="28" y="76" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" fill="#5EEAD4">$ git clone https://github.com/careertally-hq/Career-Tally.git &amp;&amp; cd Career-Tally</text>
+  <text x="28" y="102" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" fill="#5EEAD4">$ cp .env.example .env &amp;&amp; docker compose --profile nodered up -d</text>
+
+  <text x="28" y="138" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13.5" fill="#CBD5E1">NAME                IMAGE                       STATUS</text>
+  <text x="28" y="164" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13.5" fill="#34D399">career-postgres     pgvector/pgvector:pg18      Up (healthy)</text>
+  <text x="28" y="188" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13.5" fill="#34D399">career-redis        redis:7-alpine              Up (healthy)</text>
+  <text x="28" y="212" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13.5" fill="#34D399">mcp-proxy           careertally-mcp-proxy       Up (healthy)</text>
+  <text x="28" y="236" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13.5" fill="#34D399">nodered             nodered/node-red:latest     Up (healthy)</text>
+
+  <text x="28" y="274" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" fill="#93C5FD">$ python -m unittest discover -s tests -p "test_step1*.py" -v</text>
+  <text x="28" y="302" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="600" fill="#34D399">Ran 25 tests in 2.1s — OK   |   Clean-clone stack boot: 55s   |   Telemetry: NONE</text>
+</svg>

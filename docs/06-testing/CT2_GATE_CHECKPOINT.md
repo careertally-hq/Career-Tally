@@ -37,4 +37,4 @@ Final governing CKD revision not owner-confirmed; ADR-003 remains proposed. Hist
 ## Decision
 CT2 remains CONDITIONAL / not accepted for production. Proceed with CT2 next workstream: design trusted principal and policy decision boundary; add a synthetic end-to-end request/authorization interface that cannot take caller supplied authorization booleans; define tenant-safe persistence constraints and adversarial fixtures. CT3 architecture approval still requires Project Lead sign-off.
 
-No merges, deployments, private CKD data access, PorterDojo changes or Slack publication.
+No merges, deployments, private CKD data access, self-hosted runtime changes or Slack publication.

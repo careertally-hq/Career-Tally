@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" width="960" height="360" role="img" aria-label="Before, Adaptive Gap Questionnaire, and Print-Audited Onyx Output synthetic example">
+  <rect width="960" height="360" fill="#FFFFFF"/>
+  <text x="28" y="38" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" font-weight="700" fill="#0F172A">From Unquantified Draft to Print-Audited Onyx Proof (Synthetic Example)</text>
+  <text x="28" y="60" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#475569">CareerTally never invents metrics. It detects missing scope, asks focused validation questions, and compiles verified proof.</text>
+
+  <!-- Panel 1 -->
+  <rect x="28" y="82" width="276" height="248" rx="6" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.5"/>
+  <line x1="28" y1="122" x2="304" y2="122" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="46" y="107" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#475569">1. RAW DRAFT BULLET</text>
+  <text x="46" y="154" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" fill="#334155">"Helped migrate company</text>
+  <text x="46" y="176" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" fill="#334155">databases and improved</text>
+  <text x="46" y="198" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" fill="#334155">deployment reliability."</text>
+  <line x1="46" y1="224" x2="286" y2="224" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="46" y="250" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5" font-weight="600" fill="#991B1B">GAP DETECTED</text>
+  <text x="46" y="274" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#475569">Missing scale, DB engine,</text>
+  <text x="46" y="294" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#475569">downtime target, and</text>
+  <text x="46" y="314" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#475569">individual ownership.</text>
+
+  <!-- Arrow 1 -->
+  <line x1="312" y1="206" x2="334" y2="206" stroke="#0F766E" stroke-width="2"/>
+  <polygon points="334,200 344,206 334,212" fill="#0F766E"/>
+
+  <!-- Panel 2 -->
+  <rect x="348" y="82" width="276" height="248" rx="6" fill="#F0FDFA" stroke="#0F766E" stroke-width="2"/>
+  <line x1="348" y1="122" x2="624" y2="122" stroke="#99F6E4" stroke-width="1"/>
+  <text x="366" y="107" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#115E59">2. ADAPTIVE GAP Q&amp;A</text>
+  <text x="366" y="150" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">CareerTally asks:</text>
+  <text x="366" y="172" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#334155">How many tables moved, and</text>
+  <text x="366" y="192" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#334155">what downtime target held?</text>
+  <line x1="366" y1="212" x2="606" y2="212" stroke="#99F6E4" stroke-width="1"/>
+  <text x="366" y="238" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#115E59">Candidate verifies:</text>
+  <text x="366" y="260" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#0F172A">53 PostgreSQL tables, zero-</text>
+  <text x="366" y="280" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#0F172A">downtime cutover, 4-person</text>
+  <text x="366" y="300" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#0F172A">platform ops team.</text>
+  <text x="366" y="320" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#115E59">Stored in PG18 + pgvector ledger</text>
+
+  <!-- Arrow 2 -->
+  <line x1="632" y1="206" x2="654" y2="206" stroke="#0F766E" stroke-width="2"/>
+  <polygon points="654,200 664,206 654,212" fill="#0F766E"/>
+
+  <!-- Panel 3 -->
+  <rect x="668" y="82" width="264" height="248" rx="6" fill="#FFFFFF" stroke="#0F172A" stroke-width="2"/>
+  <line x1="668" y1="122" x2="932" y2="122" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="686" y="107" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#0F172A">3. VERIFIED ONYX LINE</text>
+  <text x="686" y="154" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#0F172A">Led zero-downtime migration</text>
+  <text x="686" y="176" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#0F172A">of 53 PostgreSQL tables</text>
+  <text x="686" y="198" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#0F172A">across a 4-person platform</text>
+  <text x="686" y="220" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14.5" font-weight="600" fill="#0F172A">operations team.</text>
+  <line x1="686" y1="242" x2="914" y2="242" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="686" y="268" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5" font-weight="600" fill="#115E59">PRINT AUDIT: PASS</text>
+  <text x="686" y="292" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#475569">0 invented metrics</text>
+  <text x="686" y="312" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13.5" fill="#475569">0 pipe characters - 1-page fit</text>
+</svg>

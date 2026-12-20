@@ -1,0 +1,8 @@
+# CareerTally Cursor Rules (.cursorrules)
+- Read AGENTS.md before making architectural, database, or orchestration changes.
+- Preserve strict evidence-only grounding: never invent job metrics, dates, or credentials.
+- Enforce human_submit_required: true on all application workflows and queue transitions.
+- Maintain 1:1 webhook parity between orchestration/nodered/flows.json and orchestration/n8n/workflows.json.
+- Keep Reactive Resume Onyx exports compliant with packages/contracts/onyx-resume.schema.json and scripts/pdf_print_audit.py (zero pipe artifacts, 1-page cover letter).
+- Never commit secrets, .env files, private LAN IPs, or personal PII; use synthetic fixtures and .env.example placeholders.
+- Keep LF line endings on all .sh, .sql, .yml, and .json files.
