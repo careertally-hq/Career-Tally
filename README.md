@@ -2,7 +2,7 @@
 
 **Self-hosted, evidence-grounded career intelligence.** Validate missing metrics, beat generic AI resume slop, and compile print-audited Onyx resumes and cover letters from your own PostgreSQL 18 ledger.
 
-[![Release](https://img.shields.io/badge/release-v1.0.0--beta-0F766E?style=flat-square)](https://github.com/careertally-hq/Career-Tally/releases/tag/v1.0.0-beta)
+[![Release](https://img.shields.io/badge/release-v1.0.1--beta-0F766E?style=flat-square)](https://github.com/careertally-hq/Career-Tally/releases/tag/v1.0.1-beta)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-1D4ED8?style=flat-square)](./LICENSE)
 [![PostgreSQL 18 + pgvector](https://img.shields.io/badge/PostgreSQL-18%20%2B%20pgvector-336791?style=flat-square)](./docs/adr/0002-postgresql-18-pgvector-and-fail-closed-rls.md)
 [![Runtime: Node-RED (Apache-2.0)](https://img.shields.io/badge/orchestration-Node--RED%20(Apache--2.0)-8F0000?style=flat-square)](./docs/adr/0003-osi-core-nodered-and-separate-n8n-companion.md)

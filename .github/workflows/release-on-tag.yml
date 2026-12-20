@@ -1,0 +1,73 @@
+name: Auto Publish Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing Git tag to publish (for example: v1.0.1-beta)'
+        required: true
+        default: 'v1.0.1-beta'
+        type: string
+      title:
+        description: 'Optional custom release title (defaults to CareerTally <tag>)'
+        required: false
+        default: 'CareerTally v1.0.1-beta — AGPL-3.0, ADRs & Synthetic Onyx Snapshots'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve tag and publish or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_TITLE: ${{ inputs.title }}
+        run: |
+          set -euo pipefail
+
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="${INPUT_TAG}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+
+          if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "ERROR: Tag '${TAG}' does not exist in this repository." >&2
+            exit 1
+          fi
+
+          TITLE="${INPUT_TITLE:-CareerTally ${TAG}}"
+          NOTES_FILE="docs/releases/${TAG}.md"
+
+          PRERELEASE_FLAG=""
+          if [[ "${TAG}" == *"-alpha"* || "${TAG}" == *"-beta"* || "${TAG}" == *"-rc"* ]]; then
+            PRERELEASE_FLAG="--prerelease"
+          fi
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "Updating existing release ${TAG}..."
+            if [ -f "${NOTES_FILE}" ]; then
+              gh release edit "${TAG}" --title "${TITLE}" --notes-file "${NOTES_FILE}" ${PRERELEASE_FLAG}
+            else
+              gh release edit "${TAG}" --title "${TITLE}" ${PRERELEASE_FLAG}
+            fi
+          else
+            echo "Creating new release ${TAG}..."
+            if [ -f "${NOTES_FILE}" ]; then
+              gh release create "${TAG}" --title "${TITLE}" --notes-file "${NOTES_FILE}" ${PRERELEASE_FLAG}
+            else
+              gh release create "${TAG}" --title "${TITLE}" --generate-notes ${PRERELEASE_FLAG}
+            fi
+          fi
