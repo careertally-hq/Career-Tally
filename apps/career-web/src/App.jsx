@@ -1,21 +1,21 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
 import { getRuntimeConfig } from './runtimeConfig.js';
-import { ArtifactsPanel } from './components/ArtifactsPanel.jsx';
-import { DispatchesPanel } from './components/DispatchesPanel.jsx';
-import { FeedbackPanel } from './components/FeedbackPanel.jsx';
-import { ImportJobsDrawer } from './components/ImportJobsDrawer.jsx';
-import { QueuePanel } from './components/QueuePanel.jsx';
+import { DashboardView } from './components/DashboardView.jsx';
+import { DocumentsView } from './components/DocumentsView.jsx';
+import { IngestView } from './components/IngestView.jsx';
+import { JobsView } from './components/JobsView.jsx';
 import { SystemStatusDrawer } from './components/SystemStatusDrawer.jsx';
+import { ToolkitView } from './components/ToolkitView.jsx';
 import { ErrorBoundary, StatusBanner } from './components/ui.jsx';
 
 const TOKEN_STORAGE_KEY = 'career_tally_token';
 
-const TABS = [
-  { id: 'queue', label: 'Jobs' },
-  { id: 'dispatches', label: 'Packets' },
-  { id: 'artifacts', label: 'Approvals' },
-  { id: 'feedback', label: 'Feedback' }
+const NAV_ITEMS = [
+  { id: 'home', label: 'Home' },
+  { id: 'jobs', label: 'Jobs' },
+  { id: 'documents', label: 'Documents' },
+  { id: 'toolkit', label: 'Toolkit' }
 ];
 
 function readStoredToken() {
@@ -34,7 +34,10 @@ function statusDotClass(health, healthError) {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('queue');
+  const [activeNav, setActiveNav] = useState('home');
+  const [jobsInitialStage, setJobsInitialStage] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
   const [tokenInput, setTokenInput] = useState('');
   const [token, setToken] = useState(readStoredToken);
   const [authError, setAuthError] = useState('');
@@ -42,7 +45,6 @@ export default function App() {
   const [health, setHealth] = useState(null);
   const [healthError, setHealthError] = useState('');
   const [statusOpen, setStatusOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
 
   const [queueData, setQueueData] = useState(null);
   const [queueLoading, setQueueLoading] = useState(false);
@@ -173,6 +175,11 @@ export default function App() {
     await loadFeedback();
   }
 
+  function handleOpenJobs(stageKey = 'all') {
+    setJobsInitialStage(stageKey);
+    setActiveNav('jobs');
+  }
+
   if (!token) {
     return (
       <ErrorBoundary>
@@ -207,7 +214,7 @@ export default function App() {
               <button
                 type="submit"
                 disabled={!tokenInput.trim()}
-                className="w-full rounded-md border border-cyan-500/50 bg-cyan-500/20 px-4 py-2 text-sm font-medium text-cyan-100 hover:bg-cyan-500/30 disabled:cursor-not-allowed disabled:opacity-40"
+                className="w-full rounded-md border border-cyan-500/50 bg-cyan-500/20 px-4 py-2 text-sm font-medium text-cyan-100 hover:bg-cyan-500/30 disabled:opacity-40"
               >
                 Sign In
               </button>
@@ -239,110 +246,169 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-obsidian text-slate-100">
-        <header className="border-b border-slate-800/90 bg-header">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-            <div className="flex items-center gap-3">
-              <div className="flex h-8 w-8 items-center justify-center rounded-md border border-cyan-500/40 bg-cyan-500/10 font-mono text-xs font-bold text-cyan-300">
-                CT
-              </div>
-              <span className="text-sm font-semibold text-slate-100">Career Tally</span>
+      <div className="flex min-h-screen bg-obsidian text-slate-100">
+        <aside className="hidden w-56 shrink-0 flex-col border-r border-slate-800/90 bg-header md:flex">
+          <div className="flex items-center gap-2.5 border-b border-slate-800/90 px-4 py-3.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-md border border-cyan-500/40 bg-cyan-500/10 font-mono text-xs font-bold text-cyan-300">
+              CT
+            </div>
+            <span className="text-sm font-semibold text-slate-100">Career Tally</span>
+          </div>
+
+          <nav className="flex-1 space-y-1 p-3" aria-label="Primary navigation">
+            {NAV_ITEMS.map((item) => {
+              const active = activeNav === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (item.id === 'jobs') setJobsInitialStage('all');
+                    setActiveNav(item.id);
+                  }}
+                  className={`flex w-full items-center rounded-md border px-3 py-2 text-left text-xs font-medium transition-colors ${
+                    active
+                      ? 'border-cyan-500/40 bg-cyan-500/15 text-cyan-200'
+                      : 'border-transparent text-slate-400 hover:bg-surface hover:text-slate-100'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="space-y-2 border-t border-slate-800/90 p-3">
+            <button
+              type="button"
+              onClick={() => {
+                loadHealth();
+                setStatusOpen(true);
+              }}
+              className="flex w-full items-center gap-2 rounded-md border border-slate-800 bg-surface px-3 py-2 text-xs text-slate-300 hover:border-slate-600"
+            >
+              <span className={`h-2 w-2 rounded-full ${statusDotClass(health, healthError)}`} />
+              <span>System Status</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSignOut('')}
+              className="w-full rounded-md border border-slate-700 bg-obsidian px-3 py-2 text-xs text-slate-300 hover:border-slate-500"
+            >
+              Sign Out
+            </button>
+          </div>
+        </aside>
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/90 bg-header px-4 py-3 sm:px-6">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <input
+                type="search"
+                aria-label="Search jobs by company or role"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  if (activeNav !== 'jobs') setActiveNav('jobs');
+                }}
+                placeholder="Search jobs by company or role..."
+                className="w-full max-w-md rounded-md border border-slate-700 bg-obsidian px-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
+              />
             </div>
 
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setImportOpen(true)}
-                className="rounded-md border border-cyan-500/50 bg-cyan-500/20 px-3 py-1.5 text-xs font-medium text-cyan-100 hover:bg-cyan-500/30"
-              >
-                + Add Job
-              </button>
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
                   loadHealth();
                   setStatusOpen(true);
                 }}
-                aria-label="System status"
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-800 bg-surface px-2.5 py-1.5 text-xs text-slate-300 hover:border-slate-600"
+                className="hidden items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider text-emerald-300 sm:inline-flex"
               >
-                <span className={`h-2 w-2 rounded-full ${statusDotClass(health, healthError)}`} />
-                <span className="hidden sm:inline">Status</span>
+                <span className={`h-1.5 w-1.5 rounded-full ${statusDotClass(health, healthError)}`} />
+                Human Gate Active
               </button>
               <button
                 type="button"
-                onClick={() => handleSignOut('')}
-                className="rounded-md border border-slate-700 bg-obsidian px-2.5 py-1.5 text-xs text-slate-300 hover:border-slate-500"
+                onClick={() => setActiveNav('ingest')}
+                className="rounded-md border border-cyan-500/50 bg-cyan-500/20 px-3 py-1.5 text-xs font-medium text-cyan-100 hover:bg-cyan-500/30"
               >
-                Sign Out
+                + Add Job
               </button>
             </div>
+          </header>
+
+          <div className="flex gap-1 border-b border-slate-800 bg-surface px-3 py-2 md:hidden">
+            {NAV_ITEMS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveNav(item.id)}
+                className={`rounded px-2.5 py-1 text-xs font-medium ${
+                  activeNav === item.id ? 'bg-cyan-500/20 text-cyan-200' : 'text-slate-400'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
-        </header>
 
-        <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
-          <nav aria-label="Workspace sections" className="flex flex-wrap gap-2 border-b border-slate-800 pb-3">
-            {TABS.map((tab) => {
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`rounded-md border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                    active
-                      ? 'border-cyan-500/50 bg-cyan-500/15 text-cyan-200'
-                      : 'border-slate-800 bg-surface text-slate-400 hover:border-slate-700 hover:text-slate-200'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </nav>
+          <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+            {activeNav === 'home' && (
+              <DashboardView
+                queueData={queueData}
+                dispatches={dispatches}
+                onOpenJobs={handleOpenJobs}
+                onOpenIngest={() => setActiveNav('ingest')}
+              />
+            )}
 
-          {activeTab === 'queue' && (
-            <QueuePanel
-              token={token}
-              queueData={queueData}
-              onRefresh={loadQueue}
-              onOpenImport={() => setImportOpen(true)}
-              loading={queueLoading}
-              error={queueError}
-            />
-          )}
+            {activeNav === 'ingest' && (
+              <IngestView
+                token={token}
+                onImported={loadQueue}
+                onGoToJobs={() => handleOpenJobs('saved')}
+              />
+            )}
 
-          {activeTab === 'dispatches' && (
-            <DispatchesPanel
-              token={token}
-              dispatches={dispatches}
-              statusFilter={dispatchFilter}
-              onStatusFilterChange={setDispatchFilter}
-              onRefresh={loadDispatches}
-              loading={dispatchLoading}
-              error={dispatchError}
-            />
-          )}
+            {activeNav === 'jobs' && (
+              <JobsView
+                key={jobsInitialStage}
+                token={token}
+                queueData={queueData}
+                searchQuery={searchQuery}
+                initialStageFilter={jobsInitialStage}
+                onRefresh={loadQueue}
+                onOpenIngest={() => setActiveNav('ingest')}
+                loading={queueLoading}
+                error={queueError}
+              />
+            )}
 
-          {activeTab === 'artifacts' && <ArtifactsPanel token={token} />}
+            {activeNav === 'documents' && (
+              <DocumentsView
+                token={token}
+                queueData={queueData}
+                dispatches={dispatches}
+                dispatchFilter={dispatchFilter}
+                onDispatchFilterChange={setDispatchFilter}
+                onRefreshDispatches={loadDispatches}
+                dispatchLoading={dispatchLoading}
+                dispatchError={dispatchError}
+              />
+            )}
 
-          {activeTab === 'feedback' && (
-            <FeedbackPanel
-              token={token}
-              feedbackItems={feedbackItems}
-              onSubmitFeedback={handleSubmitFeedback}
-              loading={feedbackLoading}
-              error={feedbackError}
-            />
-          )}
-        </main>
-
-        <ImportJobsDrawer
-          open={importOpen}
-          onClose={() => setImportOpen(false)}
-          token={token}
-          onImported={loadQueue}
-        />
+            {activeNav === 'toolkit' && (
+              <ToolkitView
+                token={token}
+                feedbackItems={feedbackItems}
+                onSubmitFeedback={handleSubmitFeedback}
+                feedbackLoading={feedbackLoading}
+                feedbackError={feedbackError}
+              />
+            )}
+          </main>
+        </div>
 
         <SystemStatusDrawer
           open={statusOpen}
