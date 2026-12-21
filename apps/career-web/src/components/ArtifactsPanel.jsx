@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { ARTIFACT_TYPES, api } from '../api.js';
-import { EmptyState, PanelHeader, StatusBanner } from './ui.jsx';
+import { EmptyState, StatusBanner } from './ui.jsx';
 
 export function ArtifactsPanel({ token }) {
   const [artifactType, setArtifactType] = useState('RESUME');
-  const [genericPurpose, setGenericPurpose] = useState('telemetry-review-draft');
+  const [genericPurpose, setGenericPurpose] = useState('general-draft');
   const [queueId, setQueueId] = useState('');
   const [claimId, setClaimId] = useState('');
   const [content, setContent] = useState('');
@@ -54,93 +54,74 @@ export function ArtifactsPanel({ token }) {
     }
   }
 
-  if (!token) {
-    return (
-      <div className="space-y-4">
-        <PanelHeader
-          title={<>Draft Governed Artifact (<code className="text-cyan-300">app.career_artifact</code>)</>}
-          subtitle={
-            <>
-              Append-only SHA-256 artifact ledger. Claim-linked drafts enforce approved + <code className="text-emerald-300">public_safe</code> claims.
-            </>
-          }
-        />
-        <EmptyState
-          title="Authentication required"
-          description="Enter a Bearer token in the header to draft or approve governed artifacts."
-        />
-      </div>
-    );
-  }
-
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <form onSubmit={handleDraft} className="space-y-3 rounded-lg border border-slate-800 bg-surface p-4">
-        <h2 className="text-sm font-semibold tracking-wide text-slate-100">
-          Draft Governed Artifact (<code className="text-cyan-300">app.career_artifact</code>)
-        </h2>
-        <p className="text-xs text-slate-400">
-          Append-only SHA-256 artifact ledger. Claim-linked drafts enforce approved + <code className="text-emerald-300">public_safe</code> claims.
-        </p>
+      <form onSubmit={handleDraft} className="space-y-3 rounded-lg border border-slate-800 bg-surface p-5">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-100">Create a Draft for Approval</h2>
+          <p className="mt-1 text-xs text-slate-400">
+            Save a tailored resume snippet, cover letter, or answer draft before approving it for use.
+          </p>
+        </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block font-mono text-[11px] uppercase text-slate-400">Type</label>
+            <label className="block text-xs font-medium text-slate-300">Document Type</label>
             <select
               value={artifactType}
               onChange={(e) => setArtifactType(e.target.value)}
-              className="mt-1 w-full rounded border border-slate-700 bg-obsidian px-2.5 py-1.5 font-mono text-xs text-slate-100"
+              className="mt-1 w-full rounded-md border border-slate-700 bg-obsidian px-2.5 py-2 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none"
             >
               {ARTIFACT_TYPES.map((t) => (
-                <option key={t} value={t}>{t}</option>
+                <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>
               ))}
             </select>
           </div>
           <div>
-            <label className="block font-mono text-[11px] uppercase text-slate-400">Queue ID (optional)</label>
+            <label className="block text-xs font-medium text-slate-300">Job ID (optional)</label>
             <input
               type="text"
               value={queueId}
               onChange={(e) => setQueueId(e.target.value)}
-              placeholder="uuid (overrides generic purpose)"
-              className="mt-1 w-full rounded border border-slate-700 bg-obsidian px-2.5 py-1.5 font-mono text-xs text-slate-100 placeholder:text-slate-600"
+              placeholder="Link to a saved job"
+              className="mt-1 w-full rounded-md border border-slate-700 bg-obsidian px-2.5 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
             />
           </div>
         </div>
 
         {!queueId.trim() && (
           <div>
-            <label className="block font-mono text-[11px] uppercase text-slate-400">Generic Purpose</label>
+            <label className="block text-xs font-medium text-slate-300">Draft Label</label>
             <input
               type="text"
               required
               value={genericPurpose}
               onChange={(e) => setGenericPurpose(e.target.value)}
-              className="mt-1 w-full rounded border border-slate-700 bg-obsidian px-2.5 py-1.5 font-mono text-xs text-slate-100"
+              className="mt-1 w-full rounded-md border border-slate-700 bg-obsidian px-2.5 py-2 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none"
             />
           </div>
         )}
 
         <div>
-          <label className="block font-mono text-[11px] uppercase text-slate-400">Verified Claim ID (optional)</label>
+          <label className="block text-xs font-medium text-slate-300">Claim ID (optional)</label>
           <input
             type="text"
             value={claimId}
             onChange={(e) => setClaimId(e.target.value)}
-            placeholder="uuid from app.claim"
-            className="mt-1 w-full rounded border border-slate-700 bg-obsidian px-2.5 py-1.5 font-mono text-xs text-slate-100 placeholder:text-slate-600"
+            placeholder="Optional verified claim reference"
+            className="mt-1 w-full rounded-md border border-slate-700 bg-obsidian px-2.5 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="block font-mono text-[11px] uppercase text-slate-400">Artifact Content</label>
+          <label className="block text-xs font-medium text-slate-300">Draft Text</label>
           <textarea
-            rows={4}
+            rows={5}
             required
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="Paste tailored resume bullet or cover note..."
-            className="mt-1 w-full rounded border border-slate-700 bg-obsidian px-2.5 py-1.5 font-mono text-xs text-slate-100 placeholder:text-slate-600"
+            placeholder="Paste your tailored resume bullet or cover note..."
+            className="mt-1 w-full rounded-md border border-slate-700 bg-obsidian px-2.5 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
           />
         </div>
 
@@ -149,57 +130,55 @@ export function ArtifactsPanel({ token }) {
         <button
           type="submit"
           disabled={busy || !content.trim()}
-          className="w-full rounded-md border border-cyan-500/40 bg-cyan-500/15 px-3 py-2 font-mono text-xs font-medium text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-40"
+          className="w-full rounded-md border border-cyan-500/50 bg-cyan-500/20 px-3 py-2 text-xs font-medium text-cyan-100 hover:bg-cyan-500/30 disabled:opacity-40"
         >
-          {busy ? 'Hashing & Saving...' : 'Create Append-Only Draft'}
+          {busy ? 'Saving Draft...' : 'Save Draft'}
         </button>
       </form>
 
-      <div className="space-y-4 rounded-lg border border-slate-800 bg-surface p-4">
-        <h3 className="font-mono text-xs uppercase tracking-wider text-slate-300">
-          Exact-Hash Human Approval Gate (GR-04)
-        </h3>
+      <div className="space-y-4 rounded-lg border border-slate-800 bg-surface p-5">
+        <div>
+          <h3 className="text-sm font-semibold text-slate-100">Human Review & Approval</h3>
+          <p className="mt-1 text-xs text-slate-400">
+            Approvals lock the exact version of your draft so nothing changes silently afterward.
+          </p>
+        </div>
 
         {!draftResult ? (
           <EmptyState
             title="No active draft"
-            description="Create a draft on the left to inspect its SHA-256 digests and record human approval."
+            description="Create a draft on the left to review and approve it here."
           />
         ) : (
           <div className="space-y-3">
-            <div className="rounded border border-slate-800 bg-obsidian p-3 font-mono text-[11px] text-slate-300">
-              <div>artifact_id: <span className="text-cyan-300">{draftResult.artifact_id}</span></div>
-              <div>lifecycle: <span className="text-amber-300">{draftResult.lifecycle}</span></div>
-              <div className="truncate">content_sha256: {draftResult.content_sha256}</div>
-              <div className="truncate">manifest_sha256: {draftResult.manifest_sha256}</div>
+            <div className="rounded-md border border-slate-800 bg-obsidian p-3 text-xs text-slate-300">
+              <div>Status: <span className="font-medium text-amber-300">{draftResult.lifecycle}</span></div>
+              <div className="mt-1 truncate font-mono text-[11px] text-slate-400">ID: {draftResult.artifact_id}</div>
+              <div className="mt-1 truncate font-mono text-[11px] text-slate-500">Fingerprint: {draftResult.content_sha256}</div>
             </div>
 
             <form onSubmit={handleApprove} className="space-y-2.5">
-              <label className="block font-mono text-[11px] uppercase text-slate-400">
-                Human Reviewer (approved_by)
-              </label>
+              <label className="block text-xs font-medium text-slate-300">Reviewer Name</label>
               <input
                 type="text"
                 required
                 value={approvedBy}
                 onChange={(e) => setApprovedBy(e.target.value)}
-                placeholder="human-reviewer-name"
-                className="w-full rounded border border-slate-700 bg-obsidian px-2.5 py-1.5 font-mono text-xs text-slate-100 placeholder:text-slate-600"
+                placeholder="Your name or handle"
+                className="w-full rounded-md border border-slate-700 bg-obsidian px-2.5 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={busy || !approvedBy.trim()}
-                className="w-full rounded-md border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 font-mono text-xs font-medium text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-40"
+                className="w-full rounded-md border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs font-medium text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-40"
               >
-                Approve Exact Digest (USER_APPROVED)
+                Approve This Draft
               </button>
             </form>
 
             {approvalResult && (
-              <StatusBanner tone="ok" className="text-[11px]">
-                <div>status: {approvalResult.lifecycle}</div>
-                <div>approved_by: {approvalResult.approved_by}</div>
-                <div>human_submit_required: {String(approvalResult.human_submit_required)}</div>
+              <StatusBanner tone="ok">
+                Approved by {approvalResult.approved_by}. Manual submission is still required before applying.
               </StatusBanner>
             )}
           </div>

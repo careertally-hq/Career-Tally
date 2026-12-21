@@ -42,7 +42,7 @@ export function HealthStrip({ health, healthError }) {
   ];
 
   return (
-    <section aria-label="Service telemetry health" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <section aria-label="Service telemetry health" className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:grid-cols-2">
       {cards.map((card) => (
         <div key={card.label} className="rounded-lg border border-slate-800/90 bg-surface p-3.5 shadow-sm">
           <div className="flex items-center justify-between gap-2">
