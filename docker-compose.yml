@@ -37,7 +37,7 @@ services:
       - career-intelligence-net
 
   career-redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     restart: unless-stopped
     command:
       - /bin/sh
