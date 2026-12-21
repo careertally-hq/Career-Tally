@@ -2,10 +2,10 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-16
-- **Scope:** Host Virtualization, Container Orchestration, and Internal Networking (PorterDojo)
+- **Scope:** Host Virtualization, Container Orchestration, and Internal Networking (primary-host)
 
 ## Context
-PorterDojo serves as both a home storage/media server and the primary hosting node for Career Tally (`career-api`, `career-web`, PostgreSQL 18 with `pgvector`, Redis), LiteLLM, and Hermes-Agent.
+primary-host serves as both a home storage/media server and the primary hosting node for Career Tally (`career-api`, `career-web`, PostgreSQL 18 with `pgvector`, Redis), LiteLLM, and Hermes-Agent.
 
 We needed a deployment and isolation model that supports version-controlled infrastructure-as-code, predictable container networking, and rapid iteration—without requiring a full bare-metal OS migration or dedicated managed-switch hardware before shipping Career Tally.
 
@@ -34,4 +34,4 @@ Standardize on **Unraid 7.4.1** as the host OS with **Docker Compose** (managed 
   - Containers share the host Linux kernel, providing weaker isolation than hardware-virtualized VMs.
   - Mixing `br0` containers with user-defined bridge networks introduces routing nuances (e.g., host-to-macvlan communication limits) that require deliberate design to avoid fragile workarounds.
 - **Revisit Trigger:**
-  - Re-evaluate if hosting untrusted multi-tenant workloads requiring strict kernel isolation, or when adding a second dedicated compute server where Proxmox + VLAN segmentation can be deployed cleanly alongside PorterDojo.
+  - Re-evaluate if hosting untrusted multi-tenant workloads requiring strict kernel isolation, or when adding a second dedicated compute server where Proxmox + VLAN segmentation can be deployed cleanly alongside primary-host.

@@ -2,22 +2,22 @@
 
 - **Status:** Accepted (Active Tech Debt Logged)
 - **Date:** 2026-12-16
-- **Scope:** Remote Orchestration, Thin-Client Architecture, and Transport Security (PorterDojo, NubbzDojo)
+- **Scope:** Remote Orchestration, Thin-Client Architecture, and Transport Security (primary-host, workstation)
 
 ## Context
-Our multi-agent workflows run centrally on PorterDojo (Unraid) inside Docker, while interactive development, prompt orchestration, and desktop work happen primarily on NubbzDojo (Windows 11 Pro). Earlier experiments running local agent gateways on both machines risked **split-brain state**—divergent memory, conflicting tool execution, and duplicated session logs.
+Our multi-agent workflows run centrally on primary-host (Unraid) inside Docker, while interactive development, prompt orchestration, and desktop work happen primarily on workstation (Windows 11 Pro). Earlier experiments running local agent gateways on both machines risked **split-brain state**—divergent memory, conflicting tool execution, and duplicated session logs.
 
 We needed a remote access pattern that:
-1. **Enforces a single orchestrator:** Keeps all persistent agent state, memory, and tool execution on PorterDojo.
+1. **Enforces a single orchestrator:** Keeps all persistent agent state, memory, and tool execution on primary-host.
 2. **Provides a native desktop experience:** Allows fast, low-friction interaction from Windows without living exclusively in a browser tab.
 3. **Avoids public port exposure:** Keeps agent control planes completely off the public internet.
 
 ## Decision
-Operate **Hermes-Agent** as the sole centralized orchestrator on PorterDojo (assigned a dedicated `br0` LAN IP, separated from its WebUI container), and configure **Omher.app** on NubbzDojo strictly as a **stateless thin client and SSH ACP listener**:
+Operate **Hermes-Agent** as the sole centralized orchestrator on primary-host (assigned a dedicated `br0` LAN IP, separated from its WebUI container), and configure **Omher.app** on workstation strictly as a **stateless thin client and SSH ACP listener**:
 
-- **Zero Local Orchestration:** Disable local Hermes gateway services on Windows workstations so NubbzDojo never competes for state or memory writes.
+- **Zero Local Orchestration:** Disable local Hermes gateway services on Windows workstations so workstation never competes for state or memory writes.
 - **Encrypted Transport:** Route all remote access and SSH ACP sessions over **Tailscale** (and local LAN when on-site), never exposing SSH or agent ports through public router port-forwarding.
-- **Offline Failsafe:** Allow client-side fallback to cloud routing with queued memory sync only when PorterDojo is unreachable, reconciling back to the central host upon reconnection.
+- **Offline Failsafe:** Allow client-side fallback to cloud routing with queued memory sync only when primary-host is unreachable, reconciling back to the central host upon reconnection.
 
 ## Alternatives Considered
 

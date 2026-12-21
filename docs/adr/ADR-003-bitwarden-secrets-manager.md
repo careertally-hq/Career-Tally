@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-16
-- **Scope:** Secrets Management & Credential Injection (PorterDojo, NubbzDojo, Career Tally)
+- **Scope:** Secrets Management & Credential Injection (primary-host, workstation, Career Tally)
 
 ## Context
 Our multi-node stack manages API keys, database credentials, Redis ACLs, and gateway tokens across multiple Docker Compose stacks and local development workstations. Maintaining public (`Career-Tally`) and private (`Career-Tally-Private`) repositories requires strict separation between configuration structure and live secrets.
@@ -26,7 +26,7 @@ Standardize on **Bitwarden Secrets Manager (`bws`)** as the central secrets stor
 - **Self-Hosted HashiCorp Vault / OpenBao:**
   - *Rejected:* Industry standard for large enterprises, but introduces unseal mechanics, HA storage maintenance, and operational complexity that violate our goal of avoiding unnecessary moving parts on a single-operator host.
 - **Local `.env` Files (Git-ignored):**
-  - *Rejected:* Zero setup friction, but creates drift across PorterDojo and NubbzDojo, complicates key rotation across dozens of services, and increases the blast radius of accidental backups or misconfigured mounts.
+  - *Rejected:* Zero setup friction, but creates drift across primary-host and workstation, complicates key rotation across dozens of services, and increases the blast radius of accidental backups or misconfigured mounts.
 
 ## Consequences & Trade-offs
 

@@ -5,11 +5,11 @@ import { buildCorsHeaders, createCareerApiServer, resolveRequestOrigin } from '.
 test('resolveRequestOrigin honors forwarded headers only when trustProxy is true', () => {
   const headers = {
     host: 'career-api:8000',
-    'x-forwarded-host': 'career.porterdojo.duckdns.org:1443, internal',
+    'x-forwarded-host': 'career.example.com:1443, internal',
     'x-forwarded-proto': 'https, http'
   };
   assert.equal(resolveRequestOrigin(headers, false), 'http://career-api:8000');
-  assert.equal(resolveRequestOrigin(headers, true), 'https://career.porterdojo.duckdns.org:1443');
+  assert.equal(resolveRequestOrigin(headers, true), 'https://career.example.com:1443');
 });
 
 test('buildCorsHeaders allows configured origins and blocks others', () => {
