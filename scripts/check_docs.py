@@ -19,7 +19,7 @@ for rel in REQUIRED:
     if not (ROOT / rel).is_file():
         problems.append(f"missing required: {rel}")
 for path in sorted(ROOT.rglob("*.md")):
-    if ".git" in path.parts:
+    if any(part in {".git", "node_modules", "dist"} for part in path.parts):
         continue
     text = path.read_text(encoding="utf-8")
     if not text.strip():

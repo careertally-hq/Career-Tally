@@ -8,15 +8,18 @@ volumes:
   career_pg_data:
   career_redis_data:
   nodered_data:
+
 services:
   career-postgres:
     image: pgvector/pgvector:pg18
     restart: unless-stopped
+    shm_size: 256mb
     environment:
       TZ: ${TZ:-America/New_York}
       POSTGRES_DB: ${POSTGRES_DB:-career_tally}
       POSTGRES_USER: ${POSTGRES_USER:-career_tally}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-replace_with_local_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PGDATA: /var/lib/postgresql/18/docker
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -26,23 +29,89 @@ services:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-career_tally} -d ${POSTGRES_DB:-career_tally}"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 12
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
     networks:
       - career-intelligence-net
 
   career-redis:
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        exec redis-server \
+          --appendonly yes \
+          --requirepass "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}" \
+          --maxmemory 256mb \
+          --maxmemory-policy noeviction
     ports:
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - career_redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"${REDIS_PASSWORD}\" redis-cli -h 127.0.0.1 ping | grep -qx PONG"]
+      interval: 15s
       timeout: 5s
       retries: 5
+      start_period: 15s
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - career-intelligence-net
+
+  career-api:
+    build:
+      context: .
+      dockerfile: apps/career-api/Dockerfile
+    image: career-tally/career-api:latest
+    restart: unless-stopped
+    depends_on:
+      career-postgres:
+        condition: service_healthy
+      career-redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "8000"
+      DATABASE_URL: postgres://${POSTGRES_USER:-career_tally}:${POSTGRES_PASSWORD}@career-postgres:5432/${POSTGRES_DB:-career_tally}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@career-redis:6379/0
+      REDIS_REQUIRED: ${REDIS_REQUIRED:-false}
+      CAREER_API_TOKEN: ${CAREER_API_TOKEN:?Set CAREER_API_TOKEN in .env}
+      CAREER_DEFAULT_TENANT: ${CAREER_DEFAULT_TENANT:-default}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+      AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
+      MIGRATIONS_DIR: /app/migrations
+    ports:
+      - "${API_PORT:-3055}:8000"
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - career-intelligence-net
+
+  career-web:
+    build:
+      context: apps/career-web
+      dockerfile: Dockerfile
+    image: career-tally/career-web:latest
+    restart: unless-stopped
+    depends_on:
+      career-api:
+        condition: service_healthy
+    environment:
+      API_UPSTREAM: ${API_UPSTREAM:-http://career-api:8000}
+      API_BASE_URL: ${API_BASE_URL:-}
+      APP_TITLE: ${APP_TITLE:-Career Tally — Obsidian Telemetry}
+      FEATURE_FLAGS_JSON: ${FEATURE_FLAGS_JSON:-{}}
+    ports:
+      - "${WEB_PORT:-3051}:8080"
+    security_opt:
+      - no-new-privileges:true
     networks:
       - career-intelligence-net
 
@@ -60,7 +129,7 @@ services:
       MCP_BIND_PORT: 8787
       MCP_DAILY_RATE_LIMIT: ${MCP_DAILY_RATE_LIMIT:-100}
       MCP_TOKENS_JSON: ${MCP_TOKENS_JSON:-}
-      REDIS_URL: redis://career-redis:6379/0
+      REDIS_URL: redis://:${REDIS_PASSWORD}@career-redis:6379/0
       WEBHOOK_BASE_URL: ${WEBHOOK_BASE_URL:-http://nodered:1880}
       LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
       LLM_API_KEY: ${LLM_API_KEY:-replace_with_your_llm_api_key}
@@ -92,8 +161,8 @@ services:
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-career_tally}
       POSTGRES_USER: ${POSTGRES_USER:-career_tally}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-replace_with_local_dev_password}
-      REDIS_URL: redis://career-redis:6379/0
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@career-redis:6379/0
       LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
       LLM_API_KEY: ${LLM_API_KEY:-replace_with_your_llm_api_key}
       LLM_MODEL: ${LLM_MODEL:-llama3.1}
@@ -108,4 +177,3 @@ services:
       - "host.docker.internal:host-gateway"
     networks:
       - career-intelligence-net
-

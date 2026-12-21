@@ -1,0 +1,23 @@
+{
+  "name": "@career-tally/career-web",
+  "version": "0.9.0",
+  "private": true,
+  "description": "Career Tally Obsidian Telemetry SPA (React 19 + Vite + Tailwind v4, MIT-only dependencies).",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 8080"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.4"
+  }
+}

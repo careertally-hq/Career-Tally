@@ -6,7 +6,7 @@
 
 ## Quickstart (Inspect-Then-Run with SHA-256 Verification)
 ```bash
-git clone https://github.com/Nubbz1992/Career-Tally.git
+git clone https://github.com/careertally-hq/Career-Tally.git
 cd Career-Tally
 (cd scripts && sha256sum -c bootstrap.sh.sha256)
 ./scripts/bootstrap.sh --mode public --runtime nodered --ai claude --dry-run

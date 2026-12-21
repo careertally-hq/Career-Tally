@@ -188,6 +188,10 @@ cython_debug/
 state.db*
 USER.md
 MEMORY.md
+GEMINI.md
 *.tar.gz
 *.zip
 
+# Node.js / Vite frontend & API build artifacts
+node_modules/
+.vite/

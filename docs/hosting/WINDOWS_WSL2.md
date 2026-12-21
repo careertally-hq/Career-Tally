@@ -6,7 +6,7 @@
 
 ## Quickstart (PowerShell 7 or Batch)
 ```powershell
-git clone https://github.com/Nubbz1992/Career-Tally.git
+git clone https://github.com/careertally-hq/Career-Tally.git
 cd Career-Tally
 pwsh -ExecutionPolicy Bypass -File .\scripts\bootstrap.ps1 -Mode public -Runtime nodered -Ai antigravity -DryRun
 pwsh -ExecutionPolicy Bypass -File .\scripts\bootstrap.ps1 -Mode public -Runtime nodered -Ai antigravity

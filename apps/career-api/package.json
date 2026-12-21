@@ -1,0 +1,20 @@
+{
+  "name": "@career-tally/career-api",
+  "version": "0.9.0",
+  "private": true,
+  "description": "Career Tally HTTP API service with fail-closed PostgreSQL RLS tenant isolation and GR-04 human-submit gating.",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.mjs",
+  "scripts": {
+    "start": "node src/index.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "pg": "^8.16.0",
+    "redis": "^4.7.0"
+  }
+}
