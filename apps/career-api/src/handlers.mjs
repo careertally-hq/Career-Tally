@@ -13,6 +13,7 @@ import {
 } from './contracts.mjs';
 import { checkPostgresHealth, withTenantTransaction } from './db.mjs';
 import { checkRedisHealth } from './redis.mjs';
+import { deriveCompanyName, normalizeJobUrl, parseImportInput } from './url-import.mjs';
 
 function fail(status, error, extra = {}) {
   return {
@@ -102,6 +103,129 @@ export function createCareerApiRouter({
       const { tenantId } = principal;
 
       try {
+        // POST /v1/queue/import
+        if (method === 'POST' && path === '/v1/queue/import') {
+          if (!isPlainObject(body)) {
+            return fail(400, 'INVALID_BODY');
+          }
+
+          const candidates = parseImportInput(body);
+          if (candidates.length === 0) {
+            return fail(400, 'INVALID_URLS');
+          }
+          if (candidates.length > 100) {
+            return fail(400, 'TOO_MANY_URLS', { max: 100, received: candidates.length });
+          }
+
+          const validWorkModes = new Set(['remote', 'hybrid', 'onsite', 'unknown']);
+          const workMode = body.work_mode ?? 'unknown';
+          if (typeof workMode !== 'string' || !validWorkModes.has(workMode)) {
+            return fail(400, 'INVALID_WORK_MODE');
+          }
+
+          const companyOverride = body.company_name ?? null;
+          if (companyOverride !== null && !isNonEmptyString(companyOverride, 200)) {
+            return fail(400, 'INVALID_COMPANY_NAME');
+          }
+
+          const roleTitle = body.role_title ?? 'Pending enrichment';
+          if (!isNonEmptyString(roleTitle, 250)) {
+            return fail(400, 'INVALID_ROLE_TITLE');
+          }
+
+          const sourceChannel = body.source_channel ?? 'web_import';
+          if (!isNonEmptyString(sourceChannel, 80)) {
+            return fail(400, 'INVALID_SOURCE_CHANNEL');
+          }
+
+          const notes = body.notes ?? null;
+          if (notes !== null && (typeof notes !== 'string' || notes.length > 5_000)) {
+            return fail(400, 'INVALID_NOTES');
+          }
+
+          const rawJd = body.raw_jd ?? null;
+          if (rawJd !== null && (typeof rawJd !== 'string' || rawJd.length > 50_000)) {
+            return fail(400, 'INVALID_RAW_JD');
+          }
+
+          const invalid = [];
+          const duplicates = [];
+          const toInsert = [];
+          const seenKeys = new Set();
+
+          for (const rawUrl of candidates) {
+            const norm = normalizeJobUrl(rawUrl);
+            if (!norm.ok) {
+              invalid.push({ url: rawUrl, reason: norm.reason });
+              continue;
+            }
+            const dedupeKey = sha256Text(norm.url);
+            if (seenKeys.has(dedupeKey)) {
+              duplicates.push({ url: norm.url, dedupe_key: dedupeKey });
+              continue;
+            }
+            seenKeys.add(dedupeKey);
+            toInsert.push({
+              url: norm.url,
+              dedupeKey,
+              companyName: companyOverride ? companyOverride.trim() : deriveCompanyName(norm.url)
+            });
+          }
+
+          const imported = [];
+          if (toInsert.length > 0) {
+            const importedAt = new Date().toISOString();
+            const auditSummary = JSON.stringify({
+              import_notes: notes && notes.trim() ? notes.trim() : null,
+              imported_at: importedAt
+            });
+
+            await withTenantTx(pool, tenantId, async (client) => {
+              for (const item of toInsert) {
+                const res = await client.query(
+                  `INSERT INTO ops.opportunity_queue (
+                     tenant_id, dedupe_key, company_name, role_title,
+                     work_mode, source_channel, posting_url, posting_text,
+                     queue_state, audit_summary
+                   ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'discovered', $9::jsonb)
+                   ON CONFLICT (tenant_id, dedupe_key) DO NOTHING
+                   RETURNING queue_id, posting_url, company_name, role_title, queue_state, dedupe_key`,
+                  [
+                    tenantId,
+                    item.dedupeKey,
+                    item.companyName,
+                    roleTitle.trim(),
+                    workMode,
+                    sourceChannel.trim(),
+                    item.url,
+                    rawJd && rawJd.trim() ? rawJd.trim() : null,
+                    auditSummary
+                  ]
+                );
+                if (res.rows.length > 0) {
+                  imported.push(res.rows[0]);
+                } else {
+                  duplicates.push({ url: item.url, dedupe_key: item.dedupeKey });
+                }
+              }
+            });
+          }
+
+          return {
+            status: imported.length > 0 ? 201 : 200,
+            body: {
+              imported,
+              duplicates,
+              invalid,
+              counts: {
+                imported: imported.length,
+                duplicates: duplicates.length,
+                invalid: invalid.length
+              },
+              human_submit_required: HUMAN_SUBMIT_REQUIRED
+            }
+          };
+        }
         // GET /v1/claims/:id
         if (method === 'GET' && /^\/v1\/claims\/[^/]+$/.test(path)) {
           const claimId = decodeURIComponent(path.slice('/v1/claims/'.length));

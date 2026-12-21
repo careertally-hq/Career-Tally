@@ -68,6 +68,12 @@ export const api = {
   getHealth: () => requestJson('/healthz'),
   getQueue: (token, state = '') =>
     requestJson(`/v1/queue${state ? `?state=${encodeURIComponent(state)}` : ''}`, { token }),
+  importQueueLinks: (token, payload) =>
+    requestJson('/v1/queue/import', {
+      token,
+      method: 'POST',
+      body: payload
+    }),
   getQueueDetail: (token, queueId) =>
     requestJson(`/v1/queue/${encodeURIComponent(queueId)}`, { token }),
   transitionQueue: (token, queueId, payload) =>

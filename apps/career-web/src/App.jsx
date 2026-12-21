@@ -4,17 +4,18 @@ import { getRuntimeConfig } from './runtimeConfig.js';
 import { ArtifactsPanel } from './components/ArtifactsPanel.jsx';
 import { DispatchesPanel } from './components/DispatchesPanel.jsx';
 import { FeedbackPanel } from './components/FeedbackPanel.jsx';
-import { HealthStrip } from './components/HealthStrip.jsx';
+import { ImportJobsDrawer } from './components/ImportJobsDrawer.jsx';
 import { QueuePanel } from './components/QueuePanel.jsx';
-import { ErrorBoundary } from './components/ui.jsx';
+import { SystemStatusDrawer } from './components/SystemStatusDrawer.jsx';
+import { ErrorBoundary, StatusBanner } from './components/ui.jsx';
 
 const TOKEN_STORAGE_KEY = 'career_tally_token';
 
 const TABS = [
-  { id: 'queue', label: 'Opportunity Queue' },
-  { id: 'dispatches', label: 'Packet Dispatches' },
-  { id: 'artifacts', label: 'Artifact Gate' },
-  { id: 'feedback', label: 'Beta Feedback' }
+  { id: 'queue', label: 'Jobs' },
+  { id: 'dispatches', label: 'Packets' },
+  { id: 'artifacts', label: 'Approvals' },
+  { id: 'feedback', label: 'Feedback' }
 ];
 
 function readStoredToken() {
@@ -25,16 +26,25 @@ function readStoredToken() {
   }
 }
 
+function statusDotClass(health, healthError) {
+  if (healthError || health?.status === 'unhealthy') return 'bg-rose-400';
+  if (health?.status === 'degraded') return 'bg-amber-400';
+  if (health?.status === 'ok') return 'bg-emerald-400';
+  return 'bg-slate-500';
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState('queue');
-  const [tokenInput, setTokenInput] = useState(readStoredToken);
+  const [tokenInput, setTokenInput] = useState('');
   const [token, setToken] = useState(readStoredToken);
+  const [authError, setAuthError] = useState('');
 
   const [health, setHealth] = useState(null);
   const [healthError, setHealthError] = useState('');
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   const [queueData, setQueueData] = useState(null);
-  const [queueStateFilter, setQueueStateFilter] = useState('');
   const [queueLoading, setQueueLoading] = useState(false);
   const [queueError, setQueueError] = useState('');
 
@@ -63,19 +73,40 @@ export default function App() {
     }
   }, []);
 
+  const handleSignOut = useCallback((message = '') => {
+    setTokenInput('');
+    setToken('');
+    setAuthError(message);
+    try {
+      window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    setQueueData(null);
+    setDispatches([]);
+    setFeedbackItems([]);
+    setQueueError('');
+    setDispatchError('');
+    setFeedbackError('');
+  }, []);
+
   const loadQueue = useCallback(async () => {
     if (!token) return;
     setQueueLoading(true);
     setQueueError('');
     try {
-      const data = await api.getQueue(token, queueStateFilter);
+      const data = await api.getQueue(token, '');
       setQueueData(data);
     } catch (err) {
+      if (err.status === 401) {
+        handleSignOut('Invalid or expired access token. Please sign in again.');
+        return;
+      }
       setQueueError(err.message);
     } finally {
       setQueueLoading(false);
     }
-  }, [token, queueStateFilter]);
+  }, [token, handleSignOut]);
 
   const loadDispatches = useCallback(async () => {
     if (!token) return;
@@ -117,32 +148,24 @@ export default function App() {
     }
   }, [token, loadQueue, loadDispatches, loadFeedback]);
 
-  function handleConnectToken(e) {
+  async function handleSignIn(e) {
     e.preventDefault();
     const trimmed = tokenInput.trim();
-    setToken(trimmed);
+    if (!trimmed) return;
+    setAuthError('');
     try {
-      if (trimmed) window.sessionStorage.setItem(TOKEN_STORAGE_KEY, trimmed);
-      else window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-    } catch {
-      // ignore storage errors
+      const data = await api.getQueue(trimmed, '');
+      window.sessionStorage.setItem(TOKEN_STORAGE_KEY, trimmed);
+      setToken(trimmed);
+      setQueueData(data);
+      setTokenInput('');
+    } catch (err) {
+      if (err.status === 401) {
+        setAuthError('Access token was rejected. Double-check your token and try again.');
+      } else {
+        setAuthError(err.message || 'Unable to sign in.');
+      }
     }
-  }
-
-  function handleClearToken() {
-    setTokenInput('');
-    setToken('');
-    try {
-      window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-    } catch {
-      // ignore storage errors
-    }
-    setQueueData(null);
-    setDispatches([]);
-    setFeedbackItems([]);
-    setQueueError('');
-    setDispatchError('');
-    setFeedbackError('');
   }
 
   async function handleSubmitFeedback(payload) {
@@ -150,69 +173,115 @@ export default function App() {
     await loadFeedback();
   }
 
+  if (!token) {
+    return (
+      <ErrorBoundary>
+        <div className="flex min-h-screen items-center justify-center bg-obsidian px-4 text-slate-100">
+          <div className="w-full max-w-sm rounded-xl border border-slate-800 bg-surface p-6 shadow-2xl">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-cyan-500/40 bg-cyan-500/10 font-mono text-xs font-bold text-cyan-300">
+                CT
+              </div>
+              <div>
+                <h1 className="text-base font-semibold text-slate-100">Career Tally</h1>
+                <p className="text-xs text-slate-400">Sign in to manage your job pipeline</p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSignIn} className="mt-6 space-y-4">
+              <StatusBanner tone="danger">{authError}</StatusBanner>
+              <div>
+                <label htmlFor="access-token" className="block text-xs font-medium text-slate-300">
+                  Access Token
+                </label>
+                <input
+                  id="access-token"
+                  type="password"
+                  required
+                  value={tokenInput}
+                  onChange={(e) => setTokenInput(e.target.value)}
+                  placeholder="Enter your access token"
+                  className="mt-1.5 w-full rounded-md border border-slate-700 bg-obsidian px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={!tokenInput.trim()}
+                className="w-full rounded-md border border-cyan-500/50 bg-cyan-500/20 px-4 py-2 text-sm font-medium text-cyan-100 hover:bg-cyan-500/30 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Sign In
+              </button>
+            </form>
+
+            <div className="mt-5 flex items-center justify-between border-t border-slate-800 pt-3 text-[11px] text-slate-500">
+              <span>Stored in this browser session only</span>
+              <button
+                type="button"
+                onClick={() => setStatusOpen(true)}
+                className="inline-flex items-center gap-1.5 text-slate-400 hover:text-slate-200"
+              >
+                <span className={`h-2 w-2 rounded-full ${statusDotClass(health, healthError)}`} />
+                Status
+              </button>
+            </div>
+          </div>
+          <SystemStatusDrawer
+            open={statusOpen}
+            onClose={() => setStatusOpen(false)}
+            health={health}
+            healthError={healthError}
+            onRefresh={loadHealth}
+          />
+        </div>
+      </ErrorBoundary>
+    );
+  }
+
   return (
     <ErrorBoundary>
       <div className="min-h-screen bg-obsidian text-slate-100">
         <header className="border-b border-slate-800/90 bg-header">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
             <div className="flex items-center gap-3">
               <div className="flex h-8 w-8 items-center justify-center rounded-md border border-cyan-500/40 bg-cyan-500/10 font-mono text-xs font-bold text-cyan-300">
                 CT
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-sm font-semibold tracking-wider text-slate-100">
-                    CAREER TALLY // OBSIDIAN TELEMETRY
-                  </h1>
-                  <span className="hidden rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-emerald-300 sm:inline-block">
-                    GR-04: HUMAN SUBMIT ONLY
-                  </span>
-                </div>
-                <p className="font-mono text-[11px] text-slate-400">
-                  Evidence-grounded pipeline telemetry • PostgreSQL 18 RLS • Zero auto-apply
-                </p>
-              </div>
+              <span className="text-sm font-semibold text-slate-100">Career Tally</span>
             </div>
 
-            <form onSubmit={handleConnectToken} className="flex flex-wrap items-center gap-2">
-              <input
-                type="password"
-                aria-label="Bearer API token"
-                value={tokenInput}
-                onChange={(e) => setTokenInput(e.target.value)}
-                placeholder="Paste Bearer token..."
-                className="w-48 rounded-md border border-slate-700 bg-obsidian px-2.5 py-1.5 font-mono text-xs text-slate-100 placeholder:text-slate-600 focus:border-cyan-500 focus:outline-none sm:w-56"
-              />
-              <button
-                type="submit"
-                className="rounded-md border border-cyan-500/40 bg-cyan-500/15 px-3 py-1.5 font-mono text-xs text-cyan-200 hover:bg-cyan-500/25"
-              >
-                {token ? 'Update Token' : 'Authenticate'}
-              </button>
-              {token && (
-                <button
-                  type="button"
-                  onClick={handleClearToken}
-                  className="rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 font-mono text-xs text-slate-300 hover:border-slate-500"
-                >
-                  Clear
-                </button>
-              )}
+            <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={loadHealth}
-                className="rounded-md border border-slate-700 bg-obsidian px-2.5 py-1.5 font-mono text-xs text-slate-300 hover:border-slate-500"
+                onClick={() => setImportOpen(true)}
+                className="rounded-md border border-cyan-500/50 bg-cyan-500/20 px-3 py-1.5 text-xs font-medium text-cyan-100 hover:bg-cyan-500/30"
               >
-                Ping /healthz
+                + Add Job
               </button>
-            </form>
+              <button
+                type="button"
+                onClick={() => {
+                  loadHealth();
+                  setStatusOpen(true);
+                }}
+                aria-label="System status"
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-800 bg-surface px-2.5 py-1.5 text-xs text-slate-300 hover:border-slate-600"
+              >
+                <span className={`h-2 w-2 rounded-full ${statusDotClass(health, healthError)}`} />
+                <span className="hidden sm:inline">Status</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSignOut('')}
+                className="rounded-md border border-slate-700 bg-obsidian px-2.5 py-1.5 text-xs text-slate-300 hover:border-slate-500"
+              >
+                Sign Out
+              </button>
+            </div>
           </div>
         </header>
 
-        <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
-          <HealthStrip health={health} healthError={healthError} />
-
-          <nav aria-label="Telemetry sections" className="flex flex-wrap gap-2 border-b border-slate-800 pb-3">
+        <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
+          <nav aria-label="Workspace sections" className="flex flex-wrap gap-2 border-b border-slate-800 pb-3">
             {TABS.map((tab) => {
               const active = activeTab === tab.id;
               return (
@@ -220,7 +289,7 @@ export default function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`rounded-md border px-3 py-1.5 font-mono text-xs transition-colors ${
+                  className={`rounded-md border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                     active
                       ? 'border-cyan-500/50 bg-cyan-500/15 text-cyan-200'
                       : 'border-slate-800 bg-surface text-slate-400 hover:border-slate-700 hover:text-slate-200'
@@ -236,9 +305,8 @@ export default function App() {
             <QueuePanel
               token={token}
               queueData={queueData}
-              stateFilter={queueStateFilter}
-              onStateFilterChange={setQueueStateFilter}
               onRefresh={loadQueue}
+              onOpenImport={() => setImportOpen(true)}
               loading={queueLoading}
               error={queueError}
             />
@@ -268,6 +336,21 @@ export default function App() {
             />
           )}
         </main>
+
+        <ImportJobsDrawer
+          open={importOpen}
+          onClose={() => setImportOpen(false)}
+          token={token}
+          onImported={loadQueue}
+        />
+
+        <SystemStatusDrawer
+          open={statusOpen}
+          onClose={() => setStatusOpen(false)}
+          health={health}
+          healthError={healthError}
+          onRefresh={loadHealth}
+        />
       </div>
     </ErrorBoundary>
   );
