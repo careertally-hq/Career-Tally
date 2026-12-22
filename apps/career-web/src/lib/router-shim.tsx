@@ -78,6 +78,7 @@ export function createFileRoute(_path: string) {
     options,
     useSearch: () => useRouterCtx().location.search,
     useParams: () => ({}),
+    useNavigate: () => useRouterCtx().navigate,
   });
 }
 
@@ -111,3 +112,4 @@ export function Link({ to, search, replace, activeProps, activeOptions, onClick,
     />
   );
 }
+

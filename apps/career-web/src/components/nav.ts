@@ -24,7 +24,7 @@ export type NavPath =
   | "/audits"
   | "/credentials"
   | "/recommendations"
-  | "/LinkedIn"
+  | "/linkedin"
   | "/career-development"
   | "/prompts"
   | "/feedback";
@@ -62,11 +62,11 @@ export const NAV: NavSection[] = [
   {
     key: "toolkit",
     title: "Toolkit",
-    to: "/LinkedIn",
+    to: "/linkedin",
     icon: Wrench,
     also: [],
     tabs: [
-      { to: "/LinkedIn", title: "LinkedIn Builder", icon: IdCard },
+      { to: "/linkedin", title: "LinkedIn Builder", icon: IdCard },
       { to: "/career-development", title: "Career Development", icon: TrendingUp },
       { to: "/prompts", title: "Prompt Library", icon: ScrollText },
       { to: "/feedback", title: "Feedback", icon: BookOpen },
@@ -77,5 +77,6 @@ export const NAV: NavSection[] = [
 export function sectionFor(pathname: string): NavSection | undefined {
   return NAV.find((s) => s.to === pathname || s.also.some((p) => p === pathname) || s.tabs.some((t) => t.to === pathname));
 }
+
 
 

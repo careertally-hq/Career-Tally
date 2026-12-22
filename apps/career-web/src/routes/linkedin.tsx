@@ -15,7 +15,7 @@ import type { LinkedInKey } from "@/lib/career/types";
 const KEYS = ["tab"] as const;
 const TABS: LinkedInKey[] = ["headline", "about", "experience"];
 
-export const Route = createFileRoute("/LinkedIn")({
+export const Route = createFileRoute("/linkedin")({
   validateSearch: (search: Record<string, unknown>) => pickStrings(search, KEYS),
   head: () =>
     pageHead(
@@ -140,5 +140,6 @@ function LinkedInBuilder() {
     </div>
   );
 }
+
 
 
