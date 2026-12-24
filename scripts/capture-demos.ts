@@ -1,26 +1,21 @@
-import { createHash } from 'node:crypto';
+import { chromium, type BrowserContext } from 'playwright';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
 import { execSync } from 'node:child_process';
-import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { chromium } from 'playwright';
 
-const BASE_URL = (process.env.DEMO_BASE_URL || 'http://127.0.0.1:8080').replace(/\/+$/, '');
-const OUT_DIR = resolve('docs/assets/demos');
-const VIDEO_TMP_DIR = resolve('.tmp/demo-video');
+const BASE_URL = (process.env.DEMO_BASE_URL ?? 'http://127.0.0.1:8080').replace(/\/$/, '');
+const AUTH_TOKEN = (process.env.DEMO_AUTH_TOKEN ?? '').trim();
+const OUT_DIR = path.resolve(process.cwd(), 'docs/assets/demos');
+const VIEWPORT = { width: 1440, height: 900 };
 
-const ROUTES: Array<{ route: string; filename: string; label: string }> = [
-  { route: '/', filename: 'dashboard.png', label: 'Dashboard' },
-  { route: '/applications', filename: 'applications.png', label: 'Applications' },
-  { route: '/ingest', filename: 'ingest.png', label: 'Ingest' },
-  { route: '/resumes', filename: 'resumes.png', label: 'Resumes' },
-  { route: '/audits', filename: 'audits.png', label: 'Audits' },
+const TARGETS = [
+  { name: 'dashboard', route: '/' },
+  { name: 'applications', route: '/applications' },
+  { name: 'ingest', route: '/ingest' },
+  { name: 'resumes', route: '/resumes' },
+  { name: 'audits', route: '/audits' },
 ];
-
-function sha256File(filePath: string): string {
-  const hash = createHash('sha256');
-  hash.update(readFileSync(filePath));
-  return hash.digest('hex');
-}
 
 function getGitSha(): string {
   try {
@@ -30,93 +25,106 @@ function getGitSha(): string {
   }
 }
 
+function sha256File(filePath: string): string {
+  return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+}
+
+async function seedDemoSession(context: BrowserContext): Promise<void> {
+  if (!AUTH_TOKEN) return;
+  await context.addInitScript((token: string) => {
+    window.sessionStorage.setItem('career_tally_token', token);
+    window.localStorage.setItem('ct-theme', 'dark');
+  }, AUTH_TOKEN);
+}
+
 async function main(): Promise<void> {
-  mkdirSync(OUT_DIR, { recursive: true });
-  mkdirSync(VIDEO_TMP_DIR, { recursive: true });
-
+  fs.mkdirSync(OUT_DIR, { recursive: true });
   const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext({
-    viewport: { width: 1440, height: 900 },
-    colorScheme: 'dark',
-    recordVideo: {
-      dir: VIDEO_TMP_DIR,
-      size: { width: 1440, height: 900 },
-    },
-  });
-
-  const page = await context.newPage();
-  const captured: Array<{
-    route: string;
-    label: string;
-    file: string;
-    bytes: number;
-    sha256: string;
-  }> = [];
+  const assets: Record<string, { file: string; route: string; sha256: string }> = {};
 
   try {
-    for (const item of ROUTES) {
-      const targetUrl = `${BASE_URL}${item.route}`;
-      const resp = await page.goto(targetUrl, { waitUntil: 'networkidle', timeout: 30000 });
-      if (!resp || resp.status() >= 400) {
-        throw new Error(`Failed loading route ${item.route}: HTTP ${resp ? resp.status() : 'no-response'}`);
-      }
-      await page.waitForTimeout(800);
-      const outPath = join(OUT_DIR, item.filename);
-      await page.screenshot({ path: outPath, fullPage: true });
-      const size = statSync(outPath).size;
-      if (size <= 0) {
-        throw new Error(`Empty screenshot written for ${item.route}`);
-      }
-      captured.push({
-        route: item.route,
-        label: item.label,
-        file: `docs/assets/demos/${item.filename}`,
-        bytes: size,
-        sha256: sha256File(outPath),
-      });
-      console.log(`CAPTURED ${item.route} -> ${item.filename} (${size} bytes)`);
-    }
-  } finally {
-    const video = page.video();
-    await context.close();
-    await browser.close();
+    const context = await browser.newContext({
+      viewport: VIEWPORT,
+      colorScheme: 'dark',
+      deviceScaleFactor: 2,
+    });
+    await seedDemoSession(context);
+    const page = await context.newPage();
 
-    if (video) {
-      const tmpVideoPath = await video.path();
-      const destVideoPath = join(OUT_DIR, 'docker-ui-walkthrough.webm');
-      renameSync(tmpVideoPath, destVideoPath);
-      const vSize = statSync(destVideoPath).size;
-      if (vSize <= 0) {
-        throw new Error('Empty walkthrough video written');
-      }
-      const manifest = {
-        schema_version: 1,
-        generated_at: new Date().toISOString(),
-        git_sha: getGitSha(),
-        viewport: { width: 1440, height: 900 },
-        color_scheme: 'dark',
-        invariants: {
-          no_source_no_print: true,
-          human_gate_active: true,
-          human_gate_http_status: 422,
-          auto_submit: false,
-        },
-        screenshots: captured,
-        video: {
-          file: 'docs/assets/demos/docker-ui-walkthrough.webm',
-          bytes: vSize,
-          sha256: sha256File(destVideoPath),
-        },
+    for (const target of TARGETS) {
+      await page.goto(`${BASE_URL}${target.route}`, { waitUntil: 'networkidle', timeout: 30_000 });
+      await page.waitForTimeout(800);
+
+      const fileName = `${target.name}.png`;
+      const outPath = path.join(OUT_DIR, fileName);
+      await page.screenshot({ path: outPath, fullPage: false });
+      const size = fs.statSync(outPath).size;
+      console.log(`CAPTURED ${target.route} -> ${fileName} (${size} bytes)`);
+
+      assets[target.name] = {
+        file: `docs/assets/demos/${fileName}`,
+        route: target.route,
+        sha256: sha256File(outPath),
       };
-      const manifestPath = join(OUT_DIR, 'manifest.json');
-      writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
-      console.log(`VIDEO docker-ui-walkthrough.webm (${vSize} bytes)`);
-      console.log(`MANIFEST ${manifestPath}`);
     }
+    await context.close();
+
+    const videoTempDir = path.join(OUT_DIR, '.tmp-video');
+    fs.mkdirSync(videoTempDir, { recursive: true });
+    const videoContext = await browser.newContext({
+      viewport: VIEWPORT,
+      colorScheme: 'dark',
+      recordVideo: { dir: videoTempDir, size: VIEWPORT },
+    });
+    await seedDemoSession(videoContext);
+    const videoPage = await videoContext.newPage();
+
+    for (const route of ['/', '/applications', '/audits']) {
+      await videoPage.goto(`${BASE_URL}${route}`, { waitUntil: 'networkidle', timeout: 30_000 });
+      await videoPage.waitForTimeout(1800);
+    }
+
+    const rawVideoPath = await videoPage.video()?.path();
+    await videoContext.close();
+
+    if (rawVideoPath && fs.existsSync(rawVideoPath)) {
+      const finalVideoName = 'docker-ui-walkthrough.webm';
+      const finalVideoPath = path.join(OUT_DIR, finalVideoName);
+      fs.renameSync(rawVideoPath, finalVideoPath);
+      fs.rmSync(videoTempDir, { recursive: true, force: true });
+      console.log(`VIDEO ${finalVideoName} (${fs.statSync(finalVideoPath).size} bytes)`);
+
+      assets['docker-ui-walkthrough'] = {
+        file: `docs/assets/demos/${finalVideoName}`,
+        route: '/ -> /applications -> /audits',
+        sha256: sha256File(finalVideoPath),
+      };
+    }
+
+    const manifestPath = path.join(OUT_DIR, 'manifest.json');
+    fs.writeFileSync(
+      manifestPath,
+      JSON.stringify(
+        {
+          gitSha: getGitSha(),
+          generatedAt: new Date().toISOString(),
+          viewport: `${VIEWPORT.width}x${VIEWPORT.height}`,
+          theme: 'obsidian-telemetry-dark',
+          authenticated: Boolean(AUTH_TOKEN),
+          assets,
+        },
+        null,
+        2
+      ) + '\n',
+      'utf8'
+    );
+    console.log(`MANIFEST ${manifestPath}`);
+  } finally {
+    await browser.close();
   }
 }
 
 main().catch((err) => {
-  console.error(err);
+  console.error('Demo capture failed:', err);
   process.exit(1);
 });

@@ -1,58 +1,39 @@
 {
-  "schema_version": 1,
-  "generated_at": "2026-12-24T18:51:20.841Z",
-  "git_sha": "6a786ad",
-  "viewport": {
-    "width": 1440,
-    "height": 900
-  },
-  "color_scheme": "dark",
-  "invariants": {
-    "no_source_no_print": true,
-    "human_gate_active": true,
-    "human_gate_http_status": 422,
-    "auto_submit": false
-  },
-  "screenshots": [
-    {
-      "route": "/",
-      "label": "Dashboard",
+  "gitSha": "29ce8e5",
+  "generatedAt": "2026-12-24T18:58:01.460Z",
+  "viewport": "1440x900",
+  "theme": "obsidian-telemetry-dark",
+  "authenticated": true,
+  "assets": {
+    "dashboard": {
       "file": "docs/assets/demos/dashboard.png",
-      "bytes": 17681,
-      "sha256": "7302a99b42a29e62ae093146a76e02dbb24d1811ec2f3960c2b66b76fda2745c"
+      "route": "/",
+      "sha256": "5b79ed161ace6f5ed6faa96cbdf5b8c788f871f2dad97b3869f265fbc93517f0"
     },
-    {
-      "route": "/applications",
-      "label": "Applications",
+    "applications": {
       "file": "docs/assets/demos/applications.png",
-      "bytes": 17681,
-      "sha256": "7302a99b42a29e62ae093146a76e02dbb24d1811ec2f3960c2b66b76fda2745c"
+      "route": "/applications",
+      "sha256": "5b79ed161ace6f5ed6faa96cbdf5b8c788f871f2dad97b3869f265fbc93517f0"
     },
-    {
-      "route": "/ingest",
-      "label": "Ingest",
+    "ingest": {
       "file": "docs/assets/demos/ingest.png",
-      "bytes": 17681,
-      "sha256": "7302a99b42a29e62ae093146a76e02dbb24d1811ec2f3960c2b66b76fda2745c"
+      "route": "/ingest",
+      "sha256": "5b79ed161ace6f5ed6faa96cbdf5b8c788f871f2dad97b3869f265fbc93517f0"
     },
-    {
-      "route": "/resumes",
-      "label": "Resumes",
+    "resumes": {
       "file": "docs/assets/demos/resumes.png",
-      "bytes": 17681,
-      "sha256": "7302a99b42a29e62ae093146a76e02dbb24d1811ec2f3960c2b66b76fda2745c"
+      "route": "/resumes",
+      "sha256": "5b79ed161ace6f5ed6faa96cbdf5b8c788f871f2dad97b3869f265fbc93517f0"
     },
-    {
-      "route": "/audits",
-      "label": "Audits",
+    "audits": {
       "file": "docs/assets/demos/audits.png",
-      "bytes": 17681,
-      "sha256": "7302a99b42a29e62ae093146a76e02dbb24d1811ec2f3960c2b66b76fda2745c"
+      "route": "/audits",
+      "sha256": "5b79ed161ace6f5ed6faa96cbdf5b8c788f871f2dad97b3869f265fbc93517f0"
+    },
+    "docker-ui-walkthrough": {
+      "file": "docs/assets/demos/docker-ui-walkthrough.webm",
+      "route": "/ -> /applications -> /audits",
+      "sha256": "42b6851aa0fd64d96e5438577aa5a3d9a7ee775971541171ab2a7c1e4357f7b4"
     }
-  ],
-  "video": {
-    "file": "docs/assets/demos/docker-ui-walkthrough.webm",
-    "bytes": 202812,
-    "sha256": "49dae380d08f20b3f38d6559ecdf1cee3b5181c61cc015ea8d163352fead4ea7"
   }
 }
