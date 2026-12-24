@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-24T18:27:17.389Z",
+  "git_sha": "99470a3",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "color_scheme": "dark",
+  "invariants": {
+    "no_source_no_print": true,
+    "human_gate_active": true,
+    "human_gate_http_status": 422,
+    "auto_submit": false
+  },
+  "screenshots": [
+    {
+      "route": "/",
+      "label": "Dashboard",
+      "file": "docs/assets/demos/dashboard.png",
+      "bytes": 17566,
+      "sha256": "92df35fe042f95d9d82682404bc6f005c2c3b4c3636ad6af7274157a3b711e69"
+    },
+    {
+      "route": "/applications",
+      "label": "Applications",
+      "file": "docs/assets/demos/applications.png",
+      "bytes": 17566,
+      "sha256": "92df35fe042f95d9d82682404bc6f005c2c3b4c3636ad6af7274157a3b711e69"
+    },
+    {
+      "route": "/ingest",
+      "label": "Ingest",
+      "file": "docs/assets/demos/ingest.png",
+      "bytes": 17566,
+      "sha256": "92df35fe042f95d9d82682404bc6f005c2c3b4c3636ad6af7274157a3b711e69"
+    },
+    {
+      "route": "/resumes",
+      "label": "Resumes",
+      "file": "docs/assets/demos/resumes.png",
+      "bytes": 17566,
+      "sha256": "92df35fe042f95d9d82682404bc6f005c2c3b4c3636ad6af7274157a3b711e69"
+    },
+    {
+      "route": "/audits",
+      "label": "Audits",
+      "file": "docs/assets/demos/audits.png",
+      "bytes": 17566,
+      "sha256": "92df35fe042f95d9d82682404bc6f005c2c3b4c3636ad6af7274157a3b711e69"
+    }
+  ],
+  "video": {
+    "file": "docs/assets/demos/docker-ui-walkthrough.webm",
+    "bytes": 182940,
+    "sha256": "de0cb7062f7af8ccb96ee14b383469b02c823c71e935409807e8b131674aa4db"
+  }
+}

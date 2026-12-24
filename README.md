@@ -38,6 +38,28 @@ Every example below uses synthetic fixture data (zero real candidate PII) to sho
 
 ---
 
+## Product Demos (Docker UI)
+
+Automated dark-mode Playwright captures (`1440×900`, `git_sha: 99470a3`) verified by SHA-256 in [`docs/assets/demos/manifest.json`](docs/assets/demos/manifest.json).
+
+> **Non-Negotiable Invariants:** **"No Source, No Print"** and **Human Gate Active** (`HTTP 422` server-side enforcement; CareerTally never auto-submits applications). Unauthenticated captures render the fail-closed Bearer access token gate with zero workspace data exposed.
+
+| Route | Screenshot | Walkthrough |
+| :--- | :--- | :--- |
+| `/` (Dashboard) | [`dashboard.png`](docs/assets/demos/dashboard.png) | [`docker-ui-walkthrough.webm`](docs/assets/demos/docker-ui-walkthrough.webm) |
+| `/applications` | [`applications.png`](docs/assets/demos/applications.png) | — |
+| `/ingest` | [`ingest.png`](docs/assets/demos/ingest.png) | — |
+| `/resumes` | [`resumes.png`](docs/assets/demos/resumes.png) | — |
+| `/audits` | [`audits.png`](docs/assets/demos/audits.png) | — |
+
+Re-capture locally against a running Docker UI (`DEMO_BASE_URL` defaults to `http://127.0.0.1:8080`):
+
+```powershell
+npx tsx scripts/capture-demos.ts
+```
+
+---
+
 ## Why CareerTally (and Why Self-Host It)
 
 Most resume tools treat a flat document as the database and prompt an LLM to rewrite bullets for speed. When a candidate doesn't have neat metrics memorized, those tools either invent numbers that collapse in an interview or generate generic filler employers spot immediately.

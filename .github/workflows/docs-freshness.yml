@@ -1,0 +1,57 @@
+name: Docs Freshness Check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  docs-freshness:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check docs-exempt label
+        id: label_check
+        env:
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          if echo "$PR_LABELS" | grep -q '"docs-exempt"'; then
+            echo "exempt=true" >> "$GITHUB_OUTPUT"
+            echo "PR has docs-exempt label; skipping docs freshness gate."
+          else
+            echo "exempt=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.label_check.outputs.exempt != 'true'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Enforce docs updates when app/docker files change
+        if: steps.label_check.outputs.exempt != 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          CHANGED="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")"
+          echo "Changed files:"
+          echo "$CHANGED"
+
+          CODE_CHANGED=false
+          DOCS_CHANGED=false
+
+          if echo "$CHANGED" | grep -qE '^(apps/|docker/|career-api/|docker-compose.*\.yml$)'; then
+            CODE_CHANGED=true
+          fi
+          if echo "$CHANGED" | grep -qE '^(docs/|README\.md$)'; then
+            DOCS_CHANGED=true
+          fi
+
+          if [ "$CODE_CHANGED" = "true" ] && [ "$DOCS_CHANGED" = "false" ]; then
+            echo "::error::PR modifies apps/, docker/, career-api/, or docker-compose*.yml without updating docs/ or README.md. Add documentation updates or apply the 'docs-exempt' label."
+            exit 1
+          fi
+          echo "Docs freshness gate passed."

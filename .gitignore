@@ -195,3 +195,5 @@ GEMINI.md
 # Node.js / Vite frontend & API build artifacts
 node_modules/
 .vite/
+
+.tmp/
