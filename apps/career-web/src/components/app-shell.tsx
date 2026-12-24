@@ -4,7 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { BrandMark } from "@/components/brand-mark";
-import { NAV, sectionFor, type NavSection } from "@/components/nav";
+import { NAV, sectionFor, type NavSection }
+import { api, getToken } from "@/lib/api"; from "@/components/nav";
 import { Pill } from "@/components/telemetry";
 import { Button } from "@/components/ui/button";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -287,6 +288,18 @@ function StatusRow({ label, children }: { label: string; children: ReactNode }) 
 }
 
 function SystemStatus({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const [apiState, setApiState] = useState<"checking" | "ok" | "error">("checking");
+  const hasToken = Boolean(getToken());
+
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    setApiState("checking");
+    api.health()
+      .then((h) => { if (alive) setApiState(h?.status === "ok" || h?.postgres === "ok" ? "ok" : "error"); })
+      .catch(() => { if (alive) setApiState("error"); });
+    return () => { alive = false; };
+  }, [open]);
   const applications = useCareer((s) => s.applications);
   const inReview = applications.filter((a) => a.stage === "Human Review");
   const ready = inReview.filter((a) => gateComplete(a.gate)).length;
@@ -332,25 +345,45 @@ function SystemStatus({ open, onOpenChange }: { open: boolean; onOpenChange: (op
           </Button>
         </section>
 
-        <section className="mt-6">
+                <section className="mt-6">
           <p className="telemetry-label mb-2">Connections</p>
           <div className="divide-y rounded-lg border bg-card">
             <StatusRow label="Workspace data">
               <Pill tone="warning">Sample data</Pill>
             </StatusRow>
             <StatusRow label="Career API">
-              <Pill tone="muted">Not connected</Pill>
+              {apiState === "ok" ? (
+                <Pill tone="success">Connected</Pill>
+              ) : apiState === "error" ? (
+                <Pill tone="danger">Offline</Pill>
+              ) : (
+                <Pill tone="muted">Checking...</Pill>
+              )}
             </StatusRow>
             <StatusRow label="Accounts and sign-in">
-              <Pill tone="muted">Not connected</Pill>
+              {hasToken ? <Pill tone="success">Bearer active</Pill> : <Pill tone="muted">Not connected</Pill>}
             </StatusRow>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">Changes made here reset when the page is reloaded.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Live API health checked on open. Queue &amp; feedback sync coming in Wave 1 Step 2.</p>
         </section>
 
         <section className="mt-6">
           <p className="telemetry-label mb-2">Appearance</p>
           <ThemeToggle />
+        </section>
+
+        <section className="mt-6">
+          <p className="telemetry-label mb-2">Beta Feedback</p>
+          <div className="rounded-lg border bg-card p-3 space-y-2">
+            <p className="text-xs text-muted-foreground">
+              Share bugs, UI polish ideas, or anonymized reviewer notes. Keep employer names and personal details out of public posts.
+            </p>
+            <Button asChild variant="outline" size="sm" className="w-full">
+              <a href="https://github.com/careertally-hq/Career-Tally/discussions/19" target="_blank" rel="noreferrer">
+                Open Discussion #19
+              </a>
+            </Button>
+          </div>
         </section>
       </SheetContent>
     </Sheet>
@@ -430,4 +463,5 @@ export function AppShell({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
 
