@@ -353,6 +353,32 @@ export const PROMPTS: Prompt[] = [
     rules: [{ if: "section over character limit", then: "shorten", this: "keep target keywords" }],
     body: "Rewrite the LinkedIn {{section}} using {{evidence_atoms}}.\nCover the keywords in {{target_keywords}} naturally.\nStay under {{char_limit}} characters. First person, no buzzwords.",
   },
+  {
+    id: "PR-07", name: "4-Stage Onyx Resume Compiler & Audit", category: "Resume Compiler", version: "v1.0", updatedAt: "2026-12-24 13:35",
+    rules: [
+      { if: "any metric or claim lacks verified = true in evidence ledger", then: "tag [UNVERIFIED] in Stage 1 and flag Critical in Stage 2", this: "remove or rewrite without inventing numbers in Stage 3" },
+      { if: "resume exceeds one page in Onyx print layout", then: "flag Critical in Stage 2", this: "trim lowest-weight bullets and mark Print Audit = Needs Trim" },
+      { if: "Stage 4 has any FAIL row", then: "set verdict to FAIL (Requires Iteration)", this: "hold application at Human Review" },
+    ],
+    body: "Execute a 4-stage synthesis, hostile review, rewrite, and audit pipeline for a single-column Onyx resume. Do NOT skip or merge stages.\nINPUT: {{jd_text}} | Verified atoms: {{evidence_atoms}} | Weights: {{requirements}}\nCONSTRAINTS: {{constraints}}\n\n### Stage 1: Initial Draft & Baseline Map (Lead Researcher)\nDraft bullet points mapped strictly to verified evidence atoms and JD weights. Tag anything lacking hard source evidence with [UNVERIFIED].\n\n### Stage 2: Adversarial Review & Flaw Extraction (Hostile Peer Reviewer)\nAttack Stage 1 relentlessly. Group flaws into: 1. Critical (invented/unsupported metrics, missed must-have skills, >1 page), 2. Moderate (weak verbs, buzzwords, vague scope), 3. Missing (high-value angles or edge cases ignored).\n\n### Stage 3: Revision & Refinement (Senior Editor)\nOutput ONLY the clean, rewritten single-page Onyx resume incorporating every Stage 2 fix. No commentary on what changed.\n\n### Stage 4: Final Audit Gate (QA / Compliance Auditor)\nReturn a Pass/Fail Markdown table covering every Critical flaw from Stage 2, every Non-Negotiable Constraint, and an Overall Verdict: PASS (Ready to Use) or FAIL (Requires Iteration) with a 1-line rationale. Hold for Human Gate approval; do not submit.",
+  },
+  {
+    id: "PR-08", name: "4-Stage Cover Letter & Audit", category: "Cover Letter Writer", version: "v1.0", updatedAt: "2026-12-24 13:35",
+    rules: [
+      { if: "opening line uses generic filler or unverified numbers", then: "flag Critical in Stage 2", this: "lead with one exact verified outcome from {{evidence_atoms}}" },
+      { if: "letter exceeds 280 words", then: "flag Moderate in Stage 2", this: "cut the weakest paragraph while keeping the core proof" },
+      { if: "Stage 4 verdict is FAIL", then: "block Human Gate readiness", this: "surface exact failing constraints in Audits" },
+    ],
+    body: "Execute a 4-stage drafting, hostile review, rewrite, and audit pipeline for a cover letter targeting {{role_title}} at {{company}}. Do NOT skip or merge stages.\nINPUT: {{jd_text}} | Verified atoms: {{evidence_atoms}} | Tone: {{tone}}\nCONSTRAINTS: {{constraints}}\n\n### Stage 1: Initial Draft & Baseline Map (Lead Researcher)\nDraft a concise cover letter anchored in verified evidence atoms and the company's stated priorities. Tag any assumption or unsupported claim with [UNVERIFIED].\n\n### Stage 2: Adversarial Review & Flaw Extraction (Hostile Peer Reviewer)\nAttack Stage 1 relentlessly. Group flaws into: 1. Critical (unsupported metrics, tone mismatch, missed JD requirement), 2. Moderate (generic phrasing, weak opener, bloat >280 words), 3. Missing (missed company context or hiring-manager hook).\n\n### Stage 3: Revision & Refinement (Senior Editor)\nOutput ONLY the crisp rewritten cover letter (max 280 words, zero filler, zero AI clichés) applying every Stage 2 fix.\n\n### Stage 4: Final Audit Gate (QA / Compliance Auditor)\nReturn a Pass/Fail Markdown table verifying every Stage 2 Critical flaw, every Non-Negotiable Constraint, and Overall Verdict: PASS (Ready to Use) or FAIL (Requires Iteration). Hold for Human Gate approval.",
+  },
+  {
+    id: "PR-09", name: "4-Stage Research & Compliance Audit", category: "Hiring Manager Audit Gate", version: "v1.0", updatedAt: "2026-12-24 13:35",
+    rules: [
+      { if: "claim lacks cited evidence or source artifact", then: "tag [UNVERIFIED] in Stage 1", this: "fail Stage 4 until verified or removed" },
+      { if: "tradeoffs or edge cases are omitted", then: "flag under Moderate or Missing in Stage 2", this: "add concise tradeoff notes in Stage 3" },
+    ],
+    body: "Execute a 4-stage research synthesis, revision, and audit pipeline in a single response. Do NOT skip stages, combine stages, or reference the final result early. Output each stage under its exact heading.\nINPUT / TOPIC: {{topic}}\nTARGET GOAL: {{target_goal}}\nNON-NEGOTIABLE CONSTRAINTS: {{constraints}}\n\n### Stage 1: Initial Draft & Baseline Map (Lead Researcher)\nSynthesize core findings, mechanisms, and recommendations strictly from verified facts and {{evidence_atoms}}. Tag any assumption or gap lacking hard evidence with [UNVERIFIED].\n\n### Stage 2: Adversarial Review & Flaw Extraction (Hostile Peer Reviewer)\nAttack Stage 1 relentlessly. Group flaws into: 1. Critical (factual gaps, logical leaps, violated constraints), 2. Moderate (unclear phrasing, missing tradeoffs, weak justification), 3. Missing (high-value angles or edge cases ignored).\n\n### Stage 3: Revision & Refinement (Senior Editor)\nProduce the completely rewritten deliverable incorporating every Stage 2 fix. Cut filler, sharpen phrasing, and structure for rapid scanning. Do NOT explain what you changed.\n\n### Stage 4: Final Audit Gate (QA / Compliance Auditor)\nRun a strict Pass/Fail check on Stage 3 using a Markdown table covering every Critical flaw from Stage 2, every Non-Negotiable Constraint, and Overall Verdict: PASS (Ready to Use) or FAIL (Requires Iteration) with a 1-line rationale.",
+  },
 ];
 
 export const STUDY: StudyItem[] = [
@@ -464,5 +490,6 @@ What you bring
 - Agile delivery experience with Jira. Experience operating in AWS environments is a plus.
 - Familiarity with KYC/AML compliance requirements.`,
 };
+
 
 
