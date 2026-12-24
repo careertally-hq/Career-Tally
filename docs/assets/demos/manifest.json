@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-24T18:49:44.036Z",
-  "git_sha": "4a1310b",
+  "generated_at": "2026-12-24T18:51:20.841Z",
+  "git_sha": "6a786ad",
   "viewport": {
     "width": 1440,
     "height": 900
@@ -52,7 +52,7 @@
   ],
   "video": {
     "file": "docs/assets/demos/docker-ui-walkthrough.webm",
-    "bytes": 274312,
-    "sha256": "f2da04a3487af41216718d13c2910400b7c6a3849483dc6f9fec4b8b743b51e4"
+    "bytes": 202812,
+    "sha256": "49dae380d08f20b3f38d6559ecdf1cee3b5181c61cc015ea8d163352fead4ea7"
   }
 }
