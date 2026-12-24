@@ -8,6 +8,7 @@ import { ImportJobsDrawer } from './components/ImportJobsDrawer.jsx';
 import { QueuePanel } from './components/QueuePanel.jsx';
 import { SystemStatusDrawer } from './components/SystemStatusDrawer.jsx';
 import { ErrorBoundary, StatusBanner } from './components/ui.jsx';
+import { SearchPreferencesPanel } from './panels/SearchPreferencesPanel.jsx';
 
 const TOKEN_STORAGE_KEY = 'career_tally_token';
 
@@ -15,6 +16,7 @@ const TABS = [
   { id: 'queue', label: 'Jobs' },
   { id: 'dispatches', label: 'Packets' },
   { id: 'artifacts', label: 'Approvals' },
+  { id: 'preferences', label: 'Search Preferences' },
   { id: 'feedback', label: 'Feedback' }
 ];
 
@@ -325,6 +327,8 @@ export default function App() {
           )}
 
           {activeTab === 'artifacts' && <ArtifactsPanel token={token} />}
+
+          {activeTab === 'preferences' && <SearchPreferencesPanel token={token} />}
 
           {activeTab === 'feedback' && (
             <FeedbackPanel

@@ -1,7 +1,7 @@
 import http from 'node:http';
 
 const DEFAULT_MAX_BODY_BYTES = 65_536;
-const ALLOWED_METHODS = ['GET', 'POST', 'OPTIONS'];
+const ALLOWED_METHODS = ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'];
 
 function firstHeaderValue(value) {
   if (typeof value !== 'string') return '';
@@ -64,7 +64,14 @@ export function createCareerApiServer(
         return;
       }
 
-      if (!['GET', 'POST'].includes(method)) {
+      if (!['GET', 'POST', 'PUT', 'DELETE'].includes(method)) {
+        reply(405, { error: 'METHOD_NOT_ALLOWED', human_submit_required: true });
+        return;
+      }
+
+      const baseOrigin = resolveRequestOrigin(req.headers, trustProxy);
+      const parsedUrl = new URL(req.url ?? '/', baseOrigin);
+      if (parsedUrl.pathname === '/healthz' && method !== 'GET') {
         reply(405, { error: 'METHOD_NOT_ALLOWED', human_submit_required: true });
         return;
       }
@@ -90,8 +97,6 @@ export function createCareerApiServer(
         }
       }
 
-      const baseOrigin = resolveRequestOrigin(req.headers, trustProxy);
-      const parsedUrl = new URL(req.url ?? '/', baseOrigin);
       const result = await router.handle({
         method,
         path: parsedUrl.pathname,
