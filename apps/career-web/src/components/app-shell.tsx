@@ -5,7 +5,8 @@ import { toast } from "sonner";
 
 import { BrandMark } from "@/components/brand-mark";
 import { NAV, sectionFor, type NavSection }
-import { api, getToken } from "@/lib/api"; from "@/components/nav";
+from "@/components/nav";
+import { api, getToken } from "@/lib/api";
 import { Pill } from "@/components/telemetry";
 import { Button } from "@/components/ui/button";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -463,5 +464,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
 
 
