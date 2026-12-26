@@ -4,7 +4,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { BrandMark } from "@/components/brand-mark";
-import { NAV, sectionFor, type NavSection } from "@/components/nav";
+import { NAV, sectionFor, type NavSection }
+from "@/components/nav";
+import { api, getToken, type SyncStatusResponse } from "@/lib/api";
 import { Pill } from "@/components/telemetry";
 import { Button } from "@/components/ui/button";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -287,6 +289,34 @@ function StatusRow({ label, children }: { label: string; children: ReactNode }) 
 }
 
 function SystemStatus({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const [apiState, setApiState] = useState<"checking" | "ok" | "error">("checking");
+  const [syncData, setSyncData] = useState<SyncStatusResponse | null>(null);
+  const [syncError, setSyncError] = useState<string>("");
+  const [syncLoading, setSyncLoading] = useState(false);
+  const hasToken = Boolean(getToken());
+
+  const refreshStatus = () => {
+    setApiState("checking");
+    setSyncLoading(true);
+    setSyncError("");
+    api.health()
+      .then((h) => setApiState(h?.status === "ok" || h?.postgres === "ok" ? "ok" : "error"))
+      .catch(() => setApiState("error"));
+    if (getToken()) {
+      api.syncStatus()
+        .then((d) => setSyncData(d))
+        .catch((err) => setSyncError(err instanceof Error ? err.message : "Sync unavailable"))
+        .finally(() => setSyncLoading(false));
+    } else {
+      setSyncData(null);
+      setSyncLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    refreshStatus();
+  }, [open]);
   const applications = useCareer((s) => s.applications);
   const inReview = applications.filter((a) => a.stage === "Human Review");
   const ready = inReview.filter((a) => gateComplete(a.gate)).length;
@@ -332,25 +362,107 @@ function SystemStatus({ open, onOpenChange }: { open: boolean; onOpenChange: (op
           </Button>
         </section>
 
-        <section className="mt-6">
+                <section className="mt-6">
           <p className="telemetry-label mb-2">Connections</p>
           <div className="divide-y rounded-lg border bg-card">
             <StatusRow label="Workspace data">
               <Pill tone="warning">Sample data</Pill>
             </StatusRow>
             <StatusRow label="Career API">
-              <Pill tone="muted">Not connected</Pill>
+              {apiState === "ok" ? (
+                <Pill tone="success">Connected</Pill>
+              ) : apiState === "error" ? (
+                <Pill tone="danger">Offline</Pill>
+              ) : (
+                <Pill tone="muted">Checking...</Pill>
+              )}
             </StatusRow>
             <StatusRow label="Accounts and sign-in">
-              <Pill tone="muted">Not connected</Pill>
+              {hasToken ? <Pill tone="success">Bearer active</Pill> : <Pill tone="muted">Not connected</Pill>}
             </StatusRow>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">Changes made here reset when the page is reloaded.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Live API health and Docker/AI sync telemetry checked on open.</p>
+        </section>
+
+        <section className="mt-6">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="telemetry-label">AI &amp; Docker Sync Status</p>
+            <Button variant="ghost" size="sm" onClick={refreshStatus} disabled={syncLoading} className="h-7 px-2 text-xs">
+              {syncLoading ? "Refreshing..." : "Refresh"}
+            </Button>
+          </div>
+          {syncError ? (
+            <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">{syncError}</p>
+          ) : null}
+          <div className="divide-y rounded-lg border bg-card">
+            <StatusRow label="career-postgres">
+              <Pill tone={syncData?.postgres?.status === "ok" ? "success" : "muted"}>
+                {syncData?.postgres?.status === "ok" ? `pgvector ${syncData.postgres.pgvector?.version ?? "ok"}` : "Pending"}
+              </Pill>
+            </StatusRow>
+            <StatusRow label="Migration level">
+              <span className="font-mono text-xs">{syncData?.postgres?.migration_level ?? "—"}</span>
+            </StatusRow>
+            <StatusRow label="Queue / Apps / Artifacts">
+              <span className="font-mono text-xs">
+                {syncData?.postgres?.counts
+                  ? `${syncData.postgres.counts.opportunity_queue} / ${syncData.postgres.counts.applications} / ${syncData.postgres.counts.career_artifact}`
+                  : "—"}
+              </span>
+            </StatusRow>
+            <StatusRow label="Search Profile / Watchlist">
+              <span className="font-mono text-xs">
+                {syncData?.postgres?.counts
+                  ? `${syncData.postgres.counts.search_profile} / ${syncData.postgres.counts.search_watchlist}`
+                  : "—"}
+              </span>
+            </StatusRow>
+            <StatusRow label="career-redis locks">
+              <span className="font-mono text-xs">
+                {syncData?.redis ? `${syncData.redis.status ?? "ok"} (${syncData.redis.active_intake_locks ?? 0})` : "—"}
+              </span>
+            </StatusRow>
+            <StatusRow label="LiteLLM (ct-private / ct-embed)">
+              <Pill tone={syncData?.litellm?.status === "ok" ? "success" : "muted"}>
+                {syncData?.litellm?.status ?? "unconfigured"}
+              </Pill>
+            </StatusRow>
+            <StatusRow label="Node-RED (queue / prepare)">
+              <Pill tone={syncData?.nodered?.status === "ok" ? "success" : "muted"}>
+                {syncData?.nodered?.status ?? "unconfigured"}
+              </Pill>
+            </StatusRow>
+            <StatusRow label="Hermes 8 AM / 2 AM">
+              <span className="font-mono text-[11px] text-muted-foreground">
+                {syncData?.hermes?.last_search_runner_at
+                  ? String(syncData.hermes.last_search_runner_at).slice(0, 16)
+                  : "none"}
+                {" / "}
+                {syncData?.hermes?.last_apply_runner_at
+                  ? String(syncData.hermes.last_apply_runner_at).slice(0, 16)
+                  : "none"}
+              </span>
+            </StatusRow>
+          </div>
         </section>
 
         <section className="mt-6">
           <p className="telemetry-label mb-2">Appearance</p>
           <ThemeToggle />
+        </section>
+
+        <section className="mt-6">
+          <p className="telemetry-label mb-2">Beta Feedback</p>
+          <div className="rounded-lg border bg-card p-3 space-y-2">
+            <p className="text-xs text-muted-foreground">
+              Share bugs, UI polish ideas, or anonymized reviewer notes. Keep employer names and personal details out of public posts.
+            </p>
+            <Button asChild variant="outline" size="sm" className="w-full">
+              <a href="https://github.com/careertally-hq/Career-Tally/discussions/19" target="_blank" rel="noreferrer">
+                Open Discussion #19
+              </a>
+            </Button>
+          </div>
         </section>
       </SheetContent>
     </Sheet>
@@ -430,4 +542,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
+
 

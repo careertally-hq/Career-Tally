@@ -5,6 +5,7 @@ import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { RouterProvider, useRouterState } from '@tanstack/react-router';
+import { SearchPreferencesPanel } from './panels/SearchPreferencesPanel.jsx';
 
 import { Route as HomeRoute } from '@/routes/index';
 import { Route as ApplicationsRoute } from '@/routes/applications';
@@ -75,8 +76,11 @@ function SignInScreen({ onSignIn }) {
   );
 }
 
-function ActiveRoute() {
+function ActiveRoute({ token }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  if (pathname === '/search-preferences') {
+    return <SearchPreferencesPanel token={token} />;
+  }
   const View = ROUTES[pathname] || ROUTES['/'];
   return <View />;
 }
@@ -105,7 +109,7 @@ export default function App() {
   return (
     <RouterProvider>
       <AppShell>
-        <ActiveRoute />
+        <ActiveRoute token={token} />
       </AppShell>
       <Toaster richColors position="bottom-right" />
     </RouterProvider>

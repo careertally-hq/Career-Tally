@@ -10,6 +10,7 @@ import {
   Mail,
   MessageSquareQuote,
   ScrollText,
+  SlidersHorizontal,
   TrendingUp,
   Wrench,
   type LucideIcon,
@@ -27,6 +28,7 @@ export type NavPath =
   | "/linkedin"
   | "/career-development"
   | "/prompts"
+  | "/search-preferences"
   | "/feedback";
 
 export type NavTab = { to: NavPath; title: string; icon: LucideIcon };
@@ -69,6 +71,7 @@ export const NAV: NavSection[] = [
       { to: "/linkedin", title: "LinkedIn Builder", icon: IdCard },
       { to: "/career-development", title: "Career Development", icon: TrendingUp },
       { to: "/prompts", title: "Prompt Library", icon: ScrollText },
+      { to: "/search-preferences", title: "Search Preferences", icon: SlidersHorizontal },
       { to: "/feedback", title: "Feedback", icon: BookOpen },
     ],
   },

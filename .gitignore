@@ -199,3 +199,5 @@ node_modules/
 # Allow frontend src/lib directory
 !apps/career-web/src/lib/
 !apps/career-web/src/lib/**
+
+.tmp/
