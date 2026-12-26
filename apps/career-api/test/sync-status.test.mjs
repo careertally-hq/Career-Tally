@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+import { loadConfig } from '../src/config.mjs';
 import { createCareerApiRouter } from '../src/handlers.mjs';
 
 const TOKEN_ENTRIES = [['tok-alpha', 'tenant-alpha']];
@@ -120,4 +124,56 @@ test('GET /v1/system/sync-status handles unreachable litellm/nodered gracefully 
   assert.equal(res.body.litellm.models['ct-private'], 'unreachable');
   assert.equal(res.body.nodered.status, 'unreachable');
   assert.equal(res.body.nodered.webhooks.queue, 'unreachable');
+});
+
+test('loadConfig resolves LITELLM_API_KEY_FILE and telemetry URLs', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ct-cfg-'));
+  try {
+    const keyFile = join(dir, 'litellm_api_key');
+    writeFileSync(keyFile, 'test-litellm-placeholder\n', 'utf8');
+    const cfg = loadConfig({
+      LITELLM_BASE_URL: 'http://litellm.local:4000/',
+      LITELLM_API_KEY_FILE: keyFile,
+      NODERED_BASE_URL: 'http://nodered.local:1880/'
+    });
+    assert.equal(cfg.litellmBaseUrl, 'http://litellm.local:4000');
+    assert.equal(cfg.litellmApiKey, 'test-litellm-placeholder');
+    assert.equal(cfg.noderedBaseUrl, 'http://nodered.local:1880');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('sync-status isolates failed table queries with SAVEPOINT so search_profile/watchlist still return', async () => {
+  const seenSql = [];
+  const fakeClient = {
+    async query(sql) {
+      seenSql.push(sql);
+      if (sql.includes('schema_migrations')) throw new Error('relation "schema_migrations" does not exist');
+      if (sql.includes('public.applications')) throw new Error('relation "public.applications" does not exist');
+      if (sql.includes('app.search_profile')) return { rows: [{ cnt: 1 }] };
+      if (sql.includes('app.search_watchlist')) return { rows: [{ cnt: 5 }] };
+      return { rows: [{ cnt: 0 }] };
+    }
+  };
+  const router = createCareerApiRouter({
+    pool: { dummy: true },
+    tokenEntries: TOKEN_ENTRIES,
+    withTenantTx: async (_pool, _tenantId, fn) => fn(fakeClient),
+    checkPgHealth: async () => ({
+      postgres: { status: 'ok' },
+      pgvector: { status: 'ok', version: '1.0.0' }
+    }),
+    checkRedis: async () => ({ status: 'ok' })
+  });
+  const res = await router.handle({
+    method: 'GET',
+    path: '/v1/system/sync-status',
+    headers: { authorization: 'Bearer tok-alpha' }
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.postgres.counts.search_profile, 1);
+  assert.equal(res.body.postgres.counts.search_watchlist, 5);
+  assert.ok(seenSql.some((s) => s.startsWith('SAVEPOINT ')));
+  assert.ok(seenSql.some((s) => s.startsWith('ROLLBACK TO SAVEPOINT ')));
 });

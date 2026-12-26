@@ -19,7 +19,10 @@ async function main() {
     tokenEntries: config.tokenEntries,
     redisClient,
     redisConfigured: Boolean(config.redisUrl),
-    redisRequired: config.redisRequired
+    redisRequired: config.redisRequired,
+    litellmBaseUrl: config.litellmBaseUrl,
+    litellmApiKey: config.litellmApiKey,
+    noderedBaseUrl: config.noderedBaseUrl
   });
 
   const server = createCareerApiServer(router, {

@@ -130,6 +130,11 @@ export function loadConfig(env = process.env) {
     typeof env.MIGRATIONS_DIR === 'string' && env.MIGRATIONS_DIR.trim()
       ? env.MIGRATIONS_DIR.trim()
       : '/app/migrations';
+  const litellmBaseUrl =
+    typeof env.LITELLM_BASE_URL === 'string' ? env.LITELLM_BASE_URL.trim().replace(/\/+$/, '') : '';
+  const litellmApiKey = resolveEnvOrFile(env, 'LITELLM_API_KEY', 'LITELLM_API_KEY_FILE');
+  const noderedBaseUrl =
+    typeof env.NODERED_BASE_URL === 'string' ? env.NODERED_BASE_URL.trim().replace(/\/+$/, '') : '';
 
   return Object.freeze({
     port,
@@ -141,6 +146,9 @@ export function loadConfig(env = process.env) {
     corsAllowedOrigins,
     trustProxy,
     autoMigrate,
-    migrationsDir
+    migrationsDir,
+    litellmBaseUrl,
+    litellmApiKey,
+    noderedBaseUrl
   });
 }
