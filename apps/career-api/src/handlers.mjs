@@ -502,37 +502,40 @@ export async function handleGetSyncStatus({
 
   if (pool && pgHealth.postgres.status === 'ok') {
     await withTenantTx(pool, tenantId, async (client) => {
+      let spCounter = 0;
       const safeScalar = async (sql, params = []) => {
+        const sp = `sp_sync_${++spCounter}`;
         try {
+          await client.query(`SAVEPOINT ${sp}`);
           const r = await client.query(sql, params);
+          await client.query(`RELEASE SAVEPOINT ${sp}`);
           return r.rows[0] ?? null;
         } catch {
+          await client.query(`ROLLBACK TO SAVEPOINT ${sp}`).catch(() => {});
+          await client.query(`RELEASE SAVEPOINT ${sp}`).catch(() => {});
           return null;
         }
       };
 
-      const migRow = await safeScalar(
-        `SELECT MAX(version) AS level FROM schema_migrations`
-      ) || await safeScalar(
-        `SELECT MAX(name) AS level FROM schema_migrations`
-      );
+      const migRow =
+        (await safeScalar(`SELECT MAX(version) AS level FROM schema_migrations`)) ||
+        (await safeScalar(`SELECT MAX(name) AS level FROM schema_migrations`)) ||
+        (await safeScalar(`SELECT MAX(filename) AS level FROM public.schema_migrations`));
       if (migRow?.level) {
         migrationLevel = String(migRow.level);
       }
 
-      const [appCnt, artCnt, qCnt, spCnt, wlCnt, hermesRow] = await Promise.all([
-        safeScalar(`SELECT COUNT(*)::int AS cnt FROM public.applications`),
-        safeScalar(`SELECT COUNT(*)::int AS cnt FROM app.career_artifact`),
-        safeScalar(`SELECT COUNT(*)::int AS cnt FROM ops.opportunity_queue`),
-        safeScalar(`SELECT COUNT(*)::int AS cnt FROM app.search_profile`),
-        safeScalar(`SELECT COUNT(*)::int AS cnt FROM app.search_watchlist`),
-        safeScalar(
-          `SELECT
-             MAX(created_at) AS last_search_runner_at,
-             MAX(prepped_at) AS last_apply_runner_at
-           FROM ops.opportunity_queue`
-        )
-      ]);
+      const appCnt = await safeScalar(`SELECT COUNT(*)::int AS cnt FROM public.applications`);
+      const artCnt = await safeScalar(`SELECT COUNT(*)::int AS cnt FROM app.career_artifact`);
+      const qCnt = await safeScalar(`SELECT COUNT(*)::int AS cnt FROM ops.opportunity_queue`);
+      const spCnt = await safeScalar(`SELECT COUNT(*)::int AS cnt FROM app.search_profile`);
+      const wlCnt = await safeScalar(`SELECT COUNT(*)::int AS cnt FROM app.search_watchlist`);
+      const hermesRow = await safeScalar(
+        `SELECT
+           MAX(created_at) AS last_search_runner_at,
+           MAX(prepped_at) AS last_apply_runner_at
+         FROM ops.opportunity_queue`
+      );
 
       counts = {
         applications: appCnt?.cnt ?? 0,
