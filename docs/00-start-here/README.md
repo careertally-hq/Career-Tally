@@ -4,6 +4,7 @@ Updated 2026-11-04. Documents are dated evidence: use their exact revision, scop
 
 | Area | Start here |
 | --- | --- |
+| Master Hub & Manuals | [Documentation Hub](../README.md), [Blueprint & Roadmap](../architecture/BLUEPRINT_AND_ROADMAP.md), [API Contract](../API_CONTRACT.md) |
 | Product | [Requirements](../01-product/REQUIREMENTS.md), [Docker UI Demos](../assets/demos/manifest.json) |
 | Architecture | [Architecture baseline](../02-architecture/ARCHITECTURE.md), [ADR-003](../08-decisions/ADR-003-ckd-interface-boundary.md) |
 | Governance | [November 1 Project Lead direction](../03-governance/PROJECT_LEAD_DESIGN_APPROVAL_2026-11-01.md), [evidence authorization model](../03-governance/EVIDENCE_AUTHORIZATION_MODEL.md), [contract compatibility](../03-governance/CKD_CONTRACT_COMPATIBILITY_REPORT.md) |

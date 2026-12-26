@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { execSync } from 'node:child_process';
 
 const BASE_URL = (process.env.DEMO_BASE_URL ?? 'http://127.0.0.1:8080').replace(/\/$/, '');
-const AUTH_TOKEN = (process.env.DEMO_AUTH_TOKEN ?? '').trim();
+const AUTH_TOKEN = (process.env.CAREER_TALLY_DEMO_TOKEN ?? process.env.DEMO_AUTH_TOKEN ?? '').trim();
 const OUT_DIR = path.resolve(process.cwd(), 'docs/assets/demos');
 const VIEWPORT = { width: 1440, height: 900 };
 
@@ -15,6 +15,7 @@ const TARGETS = [
   { name: 'ingest', route: '/ingest' },
   { name: 'resumes', route: '/resumes' },
   { name: 'audits', route: '/audits' },
+  { name: 'search-preferences', route: '/search-preferences' },
 ];
 
 function getGitSha(): string {
@@ -50,6 +51,12 @@ async function main(): Promise<void> {
     });
     await seedDemoSession(context);
     const page = await context.newPage();
+    if (AUTH_TOKEN) {
+      await page.addInitScript((token: string) => {
+        window.sessionStorage.setItem('career_tally_token', token);
+        window.localStorage.setItem('ct-theme', 'dark');
+      }, AUTH_TOKEN);
+    }
 
     for (const target of TARGETS) {
       await page.goto(`${BASE_URL}${target.route}`, { waitUntil: 'networkidle', timeout: 30_000 });
@@ -65,6 +72,23 @@ async function main(): Promise<void> {
         file: `docs/assets/demos/${fileName}`,
         route: target.route,
         sha256: sha256File(outPath),
+      };
+    }
+
+    // Capture AI & Docker Sync Status drawer
+    await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle', timeout: 30_000 });
+    const statusBtn = page.getByRole('button', { name: /Human Gate active\. Open system status/i });
+    if (await statusBtn.isVisible().catch(() => false)) {
+      await statusBtn.click();
+      await page.waitForTimeout(800);
+      const syncFile = 'sync-status.png';
+      const syncOut = path.join(OUT_DIR, syncFile);
+      await page.screenshot({ path: syncOut, fullPage: false });
+      console.log(`CAPTURED [drawer] -> ${syncFile} (${fs.statSync(syncOut).size} bytes)`);
+      assets['sync-status'] = {
+        file: `docs/assets/demos/${syncFile}`,
+        route: '/ [AI & Docker Sync Status drawer]',
+        sha256: sha256File(syncOut),
       };
     }
     await context.close();

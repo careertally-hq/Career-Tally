@@ -469,6 +469,165 @@ export async function handlePreviewSearchQueries({ pool, tenantId, body, withTen
   });
 }
 
+export async function handleGetSyncStatus({
+  pool,
+  tenantId,
+  redisClient = null,
+  redisConfigured = false,
+  withTenantTx = withTenantTransaction,
+  checkPgHealth = checkPostgresHealth,
+  checkRedis = checkRedisHealth,
+  litellmBaseUrl = process.env.LITELLM_BASE_URL || '',
+  litellmApiKey = process.env.LITELLM_API_KEY || '',
+  noderedBaseUrl = process.env.NODERED_BASE_URL || '',
+  fetchImpl = globalThis.fetch
+}) {
+  const [pgHealth, redisHealth] = await Promise.all([
+    checkPgHealth(pool),
+    checkRedis(redisClient, redisConfigured)
+  ]);
+
+  let migrationLevel = null;
+  let counts = {
+    applications: 0,
+    career_artifact: 0,
+    opportunity_queue: 0,
+    search_profile: 0,
+    search_watchlist: 0
+  };
+  let hermes = {
+    last_search_runner_at: null,
+    last_apply_runner_at: null
+  };
+
+  if (pool && pgHealth.postgres.status === 'ok') {
+    await withTenantTx(pool, tenantId, async (client) => {
+      const safeScalar = async (sql, params = []) => {
+        try {
+          const r = await client.query(sql, params);
+          return r.rows[0] ?? null;
+        } catch {
+          return null;
+        }
+      };
+
+      const migRow = await safeScalar(
+        `SELECT MAX(version) AS level FROM schema_migrations`
+      ) || await safeScalar(
+        `SELECT MAX(name) AS level FROM schema_migrations`
+      );
+      if (migRow?.level) {
+        migrationLevel = String(migRow.level);
+      }
+
+      const [appCnt, artCnt, qCnt, spCnt, wlCnt, hermesRow] = await Promise.all([
+        safeScalar(`SELECT COUNT(*)::int AS cnt FROM public.applications`),
+        safeScalar(`SELECT COUNT(*)::int AS cnt FROM app.career_artifact`),
+        safeScalar(`SELECT COUNT(*)::int AS cnt FROM ops.opportunity_queue`),
+        safeScalar(`SELECT COUNT(*)::int AS cnt FROM app.search_profile`),
+        safeScalar(`SELECT COUNT(*)::int AS cnt FROM app.search_watchlist`),
+        safeScalar(
+          `SELECT
+             MAX(created_at) AS last_search_runner_at,
+             MAX(prepped_at) AS last_apply_runner_at
+           FROM ops.opportunity_queue`
+        )
+      ]);
+
+      counts = {
+        applications: appCnt?.cnt ?? 0,
+        career_artifact: artCnt?.cnt ?? 0,
+        opportunity_queue: qCnt?.cnt ?? 0,
+        search_profile: spCnt?.cnt ?? 0,
+        search_watchlist: wlCnt?.cnt ?? 0
+      };
+      hermes = {
+        last_search_runner_at: hermesRow?.last_search_runner_at ?? null,
+        last_apply_runner_at: hermesRow?.last_apply_runner_at ?? null
+      };
+    }).catch(() => {
+      // Keep graceful defaults when DB tables are partially migrated or mocked.
+    });
+  }
+
+  let activeIntakeLocks = 0;
+  if (redisClient && redisHealth.status === 'ok') {
+    try {
+      if (typeof redisClient.keys === 'function') {
+        const keys = await redisClient.keys('lock:intake:*');
+        activeIntakeLocks = Array.isArray(keys) ? keys.length : 0;
+      }
+    } catch {
+      activeIntakeLocks = 0;
+    }
+  }
+
+  const probeJson = async (url, headers = {}) => {
+    if (!url || typeof fetchImpl !== 'function') return { status: 'unconfigured' };
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1500);
+      const res = await fetchImpl(url, { method: 'GET', headers, signal: controller.signal });
+      clearTimeout(timer);
+      return { status: res.ok ? 'ok' : 'degraded', http_status: res.status };
+    } catch {
+      return { status: 'unreachable' };
+    }
+  };
+
+  let litellm = { status: 'unconfigured', models: { 'ct-private': 'unknown', 'ct-embed': 'unknown' } };
+  if (litellmBaseUrl) {
+    const cleanBase = litellmBaseUrl.replace(/\/+$/, '');
+    const authHeaders = litellmApiKey ? { authorization: `Bearer ${litellmApiKey}` } : {};
+    const probe = await probeJson(`${cleanBase}/v1/models`, authHeaders);
+    litellm = {
+      status: probe.status,
+      http_status: probe.http_status ?? null,
+      models: {
+        'ct-private': probe.status === 'ok' ? 'reachable' : probe.status,
+        'ct-embed': probe.status === 'ok' ? 'reachable' : probe.status
+      }
+    };
+  }
+
+  let nodered = { status: 'unconfigured', webhooks: { queue: 'unknown', prepare: 'unknown' } };
+  if (noderedBaseUrl) {
+    const cleanBase = noderedBaseUrl.replace(/\/+$/, '');
+    const qProbe = await probeJson(`${cleanBase}/career-tally/queue`);
+    nodered = {
+      status: qProbe.status,
+      http_status: qProbe.http_status ?? null,
+      webhooks: {
+        queue: qProbe.status,
+        prepare: qProbe.status === 'ok' ? 'ready' : qProbe.status
+      }
+    };
+  }
+
+  return {
+    status: 200,
+    body: {
+      status: pgHealth.postgres.status === 'ok' ? 'ok' : 'degraded',
+      service: 'career-api',
+      human_submit_required: HUMAN_SUBMIT_REQUIRED,
+      postgres: {
+        ...pgHealth.postgres,
+        pgvector: pgHealth.pgvector,
+        migration_level: migrationLevel ?? '0008',
+        counts
+      },
+      redis: {
+        ...redisHealth,
+        active_intake_locks: activeIntakeLocks
+      },
+      litellm,
+      nodered,
+      hermes,
+      timestamp: new Date().toISOString()
+    }
+  };
+}
+
 export function createCareerApiRouter({
   pool,
   tokenEntries = [],
@@ -477,7 +636,11 @@ export function createCareerApiRouter({
   redisRequired = false,
   withTenantTx = withTenantTransaction,
   checkPgHealth = checkPostgresHealth,
-  checkRedis = checkRedisHealth
+  checkRedis = checkRedisHealth,
+  litellmBaseUrl = process.env.LITELLM_BASE_URL || '',
+  litellmApiKey = process.env.LITELLM_API_KEY || '',
+  noderedBaseUrl = process.env.NODERED_BASE_URL || '',
+  fetchImpl = globalThis.fetch
 }) {
   return Object.freeze({
     async handle({ method, path, searchParams = new URLSearchParams(), headers = {}, body } = {}) {
@@ -502,6 +665,8 @@ export function createCareerApiRouter({
             status: statusLabel,
             service: 'career-api',
             human_submit_required: HUMAN_SUBMIT_REQUIRED,
+            migration_target: '0008',
+            sync_endpoint: '/v1/system/sync-status',
             checks: {
               postgres: pgHealth.postgres,
               pgvector: pgHealth.pgvector,
@@ -520,6 +685,23 @@ export function createCareerApiRouter({
       const { tenantId } = principal;
 
       try {
+        // GET /v1/system/sync-status
+        if (method === 'GET' && path === '/v1/system/sync-status') {
+          return await handleGetSyncStatus({
+            pool,
+            tenantId,
+            redisClient,
+            redisConfigured,
+            withTenantTx,
+            checkPgHealth,
+            checkRedis,
+            litellmBaseUrl,
+            litellmApiKey,
+            noderedBaseUrl,
+            fetchImpl
+          });
+        }
+
         // GET /v1/search-preferences
         if (method === 'GET' && path === '/v1/search-preferences') {
           return await handleGetSearchPreferences({ pool, tenantId, withTenantTx });

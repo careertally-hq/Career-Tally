@@ -25,6 +25,25 @@ $manifestContent = if (Test-Path $manifestPath) {
     "{ `"missing`": true }"
 }
 
+$requiredManuals = @(
+    "docs/README.md",
+    "docs/API_CONTRACT.md",
+    "docs/architecture/BLUEPRINT_AND_ROADMAP.md",
+    "docs/manuals/01-end-user-quickstart.md",
+    "docs/manuals/02-end-user-applications-and-packets.md",
+    "docs/manuals/03-unraid-operator-deployment.md",
+    "docs/manuals/04-unraid-operator-ai-and-nodered.md",
+    "docs/manuals/05-saas-admin-multi-tenant-rls.md",
+    "docs/manuals/06-saas-admin-billing-and-gateways.md",
+    "docs/manuals/07-mcp-and-automation-reference.md"
+)
+$missingManuals = $requiredManuals | Where-Object { -not (Test-Path $_) }
+$manualStatus = if ($missingManuals.Count -eq 0) {
+    "PASS ($($requiredManuals.Count)/$($requiredManuals.Count) present)"
+} else {
+    "FAIL (missing: $($missingManuals -join ', '))"
+}
+
 $docFiles = Get-ChildItem -Path "docs" -Recurse -Include "*.mdx","*.md" -ErrorAction SilentlyContinue |
     Select-Object -ExpandProperty FullName |
     ForEach-Object { $_.Substring($repoRoot.Length + 1).Replace("\", "/") } |
@@ -35,6 +54,7 @@ $sb = [System.Text.StringBuilder]::new()
 [void]$sb.AppendLine("")
 [void]$sb.AppendLine("- **Git SHA:** ``$gitSha``")
 [void]$sb.AppendLine("- **Generated:** $(Get-Date -Format 'yyyy-MM-ddTHH:mm:ssK')")
+[void]$sb.AppendLine("- **7-Volume Manual Suite Check:** ``$manualStatus``")
 [void]$sb.AppendLine("- **Non-Negotiable Invariants:** ``No Source, No Print``, ``Human Gate Active`` (HTTP 422 server-side enforcement; never auto-submit), zero PII, zero private IPs, zero hardcoded credentials.")
 [void]$sb.AppendLine("")
 [void]$sb.AppendLine("## Pipeline Stages")

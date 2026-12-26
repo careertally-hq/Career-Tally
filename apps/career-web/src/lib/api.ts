@@ -34,14 +34,39 @@ export async function apiFetch<T = unknown>(path: string, init: RequestInit = {}
 
 export type HealthResponse = {
   status?: string;
+  migration_target?: string;
+  sync_endpoint?: string;
   postgres?: string;
   pgvector?: string;
   redis?: string;
   [k: string]: unknown;
 };
 
+export type SyncStatusResponse = {
+  status: string;
+  human_submit_required: boolean;
+  postgres?: {
+    status?: string;
+    pgvector?: { status?: string; version?: string };
+    migration_level?: string;
+    counts?: {
+      applications: number;
+      career_artifact: number;
+      opportunity_queue: number;
+      search_profile: number;
+      search_watchlist: number;
+    };
+  };
+  redis?: { status?: string; active_intake_locks?: number };
+  litellm?: { status?: string; models?: Record<string, string> };
+  nodered?: { status?: string; webhooks?: Record<string, string> };
+  hermes?: { last_search_runner_at?: string | null; last_apply_runner_at?: string | null };
+  timestamp?: string;
+};
+
 export const api = {
   health: () => apiFetch<HealthResponse>("/healthz"),
+  syncStatus: () => apiFetch<SyncStatusResponse>("/v1/system/sync-status"),
   listQueue: (params?: { state?: string; limit?: number }) => {
     const qs = new URLSearchParams();
     if (params?.state) qs.set("state", params.state);
