@@ -1468,7 +1468,64 @@ export function createCareerApiRouter({
               [queueId]
             );
             if (curRes.rows.length === 0) {
-              return fail(404, 'NOT_FOUND');
+              let legacyCur = { rows: [] };
+              try {
+                await client.query('SAVEPOINT sp_legacy_transition');
+                legacyCur = await client.query(
+                  `SELECT q.queue_id, q.queue_state,
+                          jp.employer_name AS company_name,
+                          jp.advertised_title AS role_title
+                   FROM career_tally_queue q
+                   LEFT JOIN job_posting jp ON jp.job_posting_id = q.job_posting_id
+                   WHERE q.queue_id = $1::uuid
+                   FOR UPDATE OF q`,
+                  [queueId]
+                );
+                await client.query('RELEASE SAVEPOINT sp_legacy_transition');
+              } catch {
+                await client.query('ROLLBACK TO SAVEPOINT sp_legacy_transition').catch(() => {});
+                await client.query('RELEASE SAVEPOINT sp_legacy_transition').catch(() => {});
+                return fail(404, 'NOT_FOUND');
+              }
+              if (legacyCur.rows.length === 0) {
+                return fail(404, 'NOT_FOUND');
+              }
+              const legacyCurrent = legacyCur.rows[0];
+              const legacyTransition = {
+                from_state: legacyCurrent.queue_state,
+                to_state: toState,
+                actor: actor.trim(),
+                note: note ? note.trim() : null,
+                human_confirmed: humanConfirmed,
+                transitioned_at: new Date().toISOString()
+              };
+              const legacyUpd = await client.query(
+                `UPDATE career_tally_queue
+                 SET queue_state = $2,
+                     queued_for_apply_at = CASE WHEN $2 = 'queued_for_apply' THEN COALESCE(queued_for_apply_at, now()) ELSE queued_for_apply_at END,
+                     updated_at = now()
+                 WHERE queue_id = $1::uuid
+                 RETURNING queue_id, queue_state, queued_for_apply_at, updated_at`,
+                [queueId, toState]
+              );
+              await client.query(
+                `INSERT INTO career_tally_queue_event (queue_id, from_state, to_state, actor, note)
+                 VALUES ($1::uuid, $2, $3, $4, $5)`,
+                [queueId, legacyCurrent.queue_state, toState, actor.trim(), note ? note.trim() : null]
+              );
+              return {
+                status: 200,
+                body: {
+                  source: 'legacy_queue',
+                  item: {
+                    ...legacyUpd.rows[0],
+                    company_name: legacyCurrent.company_name ?? null,
+                    role_title: legacyCurrent.role_title ?? null
+                  },
+                  transition: legacyTransition,
+                  human_submit_required: HUMAN_SUBMIT_REQUIRED
+                }
+              };
             }
 
             const current = curRes.rows[0];
