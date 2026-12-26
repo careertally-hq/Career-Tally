@@ -51,12 +51,6 @@ async function main(): Promise<void> {
     });
     await seedDemoSession(context);
     const page = await context.newPage();
-    if (AUTH_TOKEN) {
-      await page.addInitScript((token: string) => {
-        window.sessionStorage.setItem('career_tally_token', token);
-        window.localStorage.setItem('ct-theme', 'dark');
-      }, AUTH_TOKEN);
-    }
 
     for (const target of TARGETS) {
       await page.goto(`${BASE_URL}${target.route}`, { waitUntil: 'networkidle', timeout: 30_000 });

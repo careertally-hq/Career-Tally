@@ -1,7 +1,7 @@
 # Career Tally Blueprint & Full-Deploy Roadmap
 
-**Status:** Canonical Architecture Blueprint (Public Engine — Sanitized)  
-**Last Updated:** 2026-12-25  
+**Status:** Canonical Architecture Blueprint (Public Engine — Sanitized)
+**Last Updated:** 2026-12-25
 **Target External Beta Exit:** Sprint 2 / Jan 12, 2027
 
 ---

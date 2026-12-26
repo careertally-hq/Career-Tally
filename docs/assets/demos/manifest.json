@@ -1,6 +1,6 @@
 {
-  "gitSha": "9d993ba",
-  "generatedAt": "2026-12-24T19:00:50.685Z",
+  "gitSha": "cc0abaf",
+  "generatedAt": "2026-12-26T04:03:59.893Z",
   "viewport": "1440x900",
   "theme": "obsidian-telemetry-dark",
   "authenticated": true,
@@ -8,32 +8,42 @@
     "dashboard": {
       "file": "docs/assets/demos/dashboard.png",
       "route": "/",
-      "sha256": "5b79ed161ace6f5ed6faa96cbdf5b8c788f871f2dad97b3869f265fbc93517f0"
+      "sha256": "d23a7ef86de45198c6bc920bc136960beea4443d6b2434cdb2f6f71a9e9d58ab"
     },
     "applications": {
       "file": "docs/assets/demos/applications.png",
       "route": "/applications",
-      "sha256": "5b79ed161ace6f5ed6faa96cbdf5b8c788f871f2dad97b3869f265fbc93517f0"
+      "sha256": "5a80ce23f492115ab259b8ebece7c1d4559160781f204ab6c8d1512ef0e23f52"
     },
     "ingest": {
       "file": "docs/assets/demos/ingest.png",
       "route": "/ingest",
-      "sha256": "5b79ed161ace6f5ed6faa96cbdf5b8c788f871f2dad97b3869f265fbc93517f0"
+      "sha256": "8265a3a0b37a8ca617327928b4f30958aebace2fd693bd5987c9e355b6a92b4c"
     },
     "resumes": {
       "file": "docs/assets/demos/resumes.png",
       "route": "/resumes",
-      "sha256": "5b79ed161ace6f5ed6faa96cbdf5b8c788f871f2dad97b3869f265fbc93517f0"
+      "sha256": "0b18cc237486b2aa6ca5e417d0dd40788ca653376e03dc78e69e786da0292583"
     },
     "audits": {
       "file": "docs/assets/demos/audits.png",
       "route": "/audits",
-      "sha256": "5b79ed161ace6f5ed6faa96cbdf5b8c788f871f2dad97b3869f265fbc93517f0"
+      "sha256": "7069556fcf36377cd2bab1346d31ca03080ac8d1313d0f971983641ac3dbee4e"
+    },
+    "search-preferences": {
+      "file": "docs/assets/demos/search-preferences.png",
+      "route": "/search-preferences",
+      "sha256": "ea6494bd01bfeee08f0b5a4d904adc5ce72bde0b524a506659325704ad7781b4"
+    },
+    "sync-status": {
+      "file": "docs/assets/demos/sync-status.png",
+      "route": "/ [AI & Docker Sync Status drawer]",
+      "sha256": "845740bd069162aa93b92113e10f71235b388a47e0e1c17ddd91ed3426ef1194"
     },
     "docker-ui-walkthrough": {
       "file": "docs/assets/demos/docker-ui-walkthrough.webm",
       "route": "/ -> /applications -> /audits",
-      "sha256": "bd90fff6929882814fbe29b10a0d28a3de5c2ba4c02bcab74a19ddf4d6099c41"
+      "sha256": "1ef3ec62f39100e3921fe7953dd53ca29e971095c3bda66510a61b0e578b7e14"
     }
   }
 }

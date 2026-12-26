@@ -92,3 +92,32 @@ test('GET /v1/system/sync-status returns full AI & Docker telemetry', async () =
   assert.equal(res.body.hermes.last_search_runner_at, '2026-12-25T13:00:00.000Z');
   assert.equal(res.body.hermes.last_apply_runner_at, '2026-12-25T07:00:00.000Z');
 });
+
+test('GET /v1/system/sync-status handles unreachable litellm/nodered gracefully without 500', async () => {
+  const router = createCareerApiRouter({
+    pool: { dummy: true },
+    tokenEntries: TOKEN_ENTRIES,
+    redisConfigured: true,
+    redisClient: { keys: async () => [] },
+    withTenantTx: async (_pool, _tenantId, fn) => fn({ async query() { return { rows: [] }; } }),
+    checkPgHealth: async () => ({
+      postgres: { status: 'ok' },
+      pgvector: { status: 'ok', version: '1.0.0' }
+    }),
+    checkRedis: async () => ({ status: 'ok' }),
+    litellmBaseUrl: 'http://litellm.offline:4000',
+    noderedBaseUrl: 'http://nodered.offline:1880',
+    fetchImpl: async () => { throw new Error('ECONNREFUSED'); }
+  });
+
+  const res = await router.handle({
+    method: 'GET',
+    path: '/v1/system/sync-status',
+    headers: { authorization: 'Bearer tok-alpha' }
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.litellm.status, 'unreachable');
+  assert.equal(res.body.litellm.models['ct-private'], 'unreachable');
+  assert.equal(res.body.nodered.status, 'unreachable');
+  assert.equal(res.body.nodered.webhooks.queue, 'unreachable');
+});

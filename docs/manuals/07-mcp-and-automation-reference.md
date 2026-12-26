@@ -15,8 +15,8 @@ All 5 endpoints require Bearer auth and execute inside `withTenantTx`:
 - `GET /v1/search-preferences` — Fetch active profile (or default synthesis) + watchlist.
 - `PUT /v1/search-preferences` — Validate (`422` on GR-04/bounds violations), upsert `app.search_profile`, publish `career:search_prefs:updated` on Redis.
 - `POST /v1/search-preferences/watchlist` — Upsert company entry in `app.search_watchlist`.
-- `DELETE /v1/search-preferences/watchlist/:id` — Delete tenant-owned entry (`404` on cross-tenant/missing).
-- `POST /v1/search-preferences/preview` — Generate dry-run search queries without executing external requests.
+- `DELETE /v1/search-preferences/watchlist/:companyKey` — Delete tenant-owned entry by slug (`404` on cross-tenant/missing).
+- `POST /v1/search-preferences/preview-queries` — Generate dry-run search queries without executing external requests.
 
 See [API Contract](../API_CONTRACT.md) for full schemas and status codes.
 

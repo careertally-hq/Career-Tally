@@ -1,8 +1,8 @@
 # Career Tally API Contract
 
-**Sole Write Path:** `apps/career-api`  
-**Authentication:** Fail-closed Bearer token (`Authorization: Bearer <token>`), except `GET /healthz`.  
-**Tenant Isolation:** Every authenticated query runs inside `withTenantTx` with `app.current_tenant_id` enforced by `FORCE ROW LEVEL SECURITY` (`ops.require_tenant_id()`).  
+**Sole Write Path:** `apps/career-api`
+**Authentication:** Fail-closed Bearer token (`Authorization: Bearer <token>`), except `GET /healthz`.
+**Tenant Isolation:** Every authenticated query runs inside `withTenantTx` with `app.current_tenant_id` enforced by `FORCE ROW LEVEL SECURITY` (`ops.require_tenant_id()`).
 **Human Gate (GR-04):** Mutations attempting `human_submit_required: false` return HTTP `422`.
 
 ---
@@ -33,8 +33,8 @@ Backends: `app.search_profile` (with `CHECK (human_submit_required = TRUE)`) and
 | `GET` | `/v1/search-preferences` | Return tenant search profile (synthesizes defaults if unset) and watchlist rows | `200`, `401` |
 | `PUT` | `/v1/search-preferences` | Validate and upsert `app.search_profile`; publishes Redis event `career:search_prefs:updated` | `200`, `401`, `422` |
 | `POST` | `/v1/search-preferences/watchlist` | Validate and upsert company entry in `app.search_watchlist` | `200`/`201`, `401`, `422` |
-| `DELETE` | `/v1/search-preferences/watchlist/:id` | Delete tenant-owned watchlist entry (cross-tenant returns `404`) | `200`, `401`, `404` |
-| `POST` | `/v1/search-preferences/preview` | Return dry-run search query preview derived from current preferences and watchlist | `200`, `401`, `422` |
+| `DELETE` | `/v1/search-preferences/watchlist/:companyKey` | Delete tenant-owned watchlist entry by slug (cross-tenant returns `404`) | `200`, `401`, `404` |
+| `POST` | `/v1/search-preferences/preview-queries` | Return dry-run search query preview derived from current preferences and watchlist | `200`, `401`, `422` |
 
 ### Key Validation Rules (`422 Unprocessable Entity`)
 - `human_submit_required` must be `true`.
@@ -45,7 +45,9 @@ Backends: `app.search_profile` (with `CHECK (human_submit_required = TRUE)`) and
 
 ---
 
-## 3. Sandbox & Security Routes
+## 3. Sandbox & Security Routes (Public Beta / Marketing Site)
+
+> Note: `/demo` and `/security` are public marketing/beta-site routes served separately from the Bearer-gated `career-web` operator SPA (`apps/career-web/src/App.jsx`).
 
 ### `/demo`
 - Locked strictly to the synthetic **Jordan Vance** sandbox workspace.
