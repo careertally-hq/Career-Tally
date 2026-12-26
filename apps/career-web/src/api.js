@@ -92,5 +92,18 @@ export const api = {
   approveArtifact: (token, payload) =>
     requestJson('/v1/artifacts/approve', { token, method: 'POST', body: payload }),
   checkApproval: (token, artifactId) =>
-    requestJson(`/v1/artifacts/${encodeURIComponent(artifactId)}/approval`, { token })
+    requestJson(`/v1/artifacts/${encodeURIComponent(artifactId)}/approval`, { token }),
+  getSearchPreferences: (token) =>
+    requestJson('/v1/search-preferences', { token }),
+  saveSearchPreferences: (token, payload) =>
+    requestJson('/v1/search-preferences', { token, method: 'PUT', body: payload }),
+  upsertWatchlistItem: (token, payload) =>
+    requestJson('/v1/search-preferences/watchlist', { token, method: 'POST', body: payload }),
+  deleteWatchlistItem: (token, companyKey) =>
+    requestJson(`/v1/search-preferences/watchlist/${encodeURIComponent(companyKey)}`, {
+      token,
+      method: 'DELETE'
+    }),
+  previewSearchQueries: (token, payload = {}) =>
+    requestJson('/v1/search-preferences/preview-queries', { token, method: 'POST', body: payload })
 };

@@ -1,0 +1,39 @@
+{
+  "gitSha": "9d993ba",
+  "generatedAt": "2026-12-24T19:00:50.685Z",
+  "viewport": "1440x900",
+  "theme": "obsidian-telemetry-dark",
+  "authenticated": true,
+  "assets": {
+    "dashboard": {
+      "file": "docs/assets/demos/dashboard.png",
+      "route": "/",
+      "sha256": "5b79ed161ace6f5ed6faa96cbdf5b8c788f871f2dad97b3869f265fbc93517f0"
+    },
+    "applications": {
+      "file": "docs/assets/demos/applications.png",
+      "route": "/applications",
+      "sha256": "5b79ed161ace6f5ed6faa96cbdf5b8c788f871f2dad97b3869f265fbc93517f0"
+    },
+    "ingest": {
+      "file": "docs/assets/demos/ingest.png",
+      "route": "/ingest",
+      "sha256": "5b79ed161ace6f5ed6faa96cbdf5b8c788f871f2dad97b3869f265fbc93517f0"
+    },
+    "resumes": {
+      "file": "docs/assets/demos/resumes.png",
+      "route": "/resumes",
+      "sha256": "5b79ed161ace6f5ed6faa96cbdf5b8c788f871f2dad97b3869f265fbc93517f0"
+    },
+    "audits": {
+      "file": "docs/assets/demos/audits.png",
+      "route": "/audits",
+      "sha256": "5b79ed161ace6f5ed6faa96cbdf5b8c788f871f2dad97b3869f265fbc93517f0"
+    },
+    "docker-ui-walkthrough": {
+      "file": "docs/assets/demos/docker-ui-walkthrough.webm",
+      "route": "/ -> /applications -> /audits",
+      "sha256": "bd90fff6929882814fbe29b10a0d28a3de5c2ba4c02bcab74a19ddf4d6099c41"
+    }
+  }
+}

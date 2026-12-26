@@ -1,15 +1,20 @@
 import { authenticateBearerToken } from './config.mjs';
 import {
   ARTIFACT_TYPES,
+  DEFAULT_SEARCH_PROFILE,
   DISPATCH_STATUSES,
   HUMAN_SUBMIT_REQUIRED,
   QUEUE_STATES,
   SHA256_RE,
+  WATCHLIST_PORTAL_HINTS,
+  WATCHLIST_ROUTING_MODES,
   isClaimEligibleForArtifact,
   isNonEmptyString,
   isPlainObject,
   isUuid,
-  sha256Text
+  normalizeCompanyKey,
+  sha256Text,
+  validateSearchProfile
 } from './contracts.mjs';
 import { checkPostgresHealth, withTenantTransaction } from './db.mjs';
 import { checkRedisHealth } from './redis.mjs';
@@ -50,6 +55,418 @@ function mapPgError(err) {
     return fail(400, 'VALIDATION_FAILED');
   }
   return fail(500, 'INTERNAL_ERROR');
+}
+
+export const SEARCH_PREFS_CHANNEL = 'career:search_prefs:updated';
+
+const PORTAL_SITE_MAP = Object.freeze({
+  workday: 'myworkdayjobs.com',
+  greenhouse: 'boards.greenhouse.io',
+  lever: 'jobs.lever.co',
+  ashby: 'jobs.ashbyhq.com',
+  linkedin: 'linkedin.com/jobs',
+  indeed: 'indeed.com',
+  monster: 'monster.com'
+});
+
+function synthesizeDefaultProfile(tenantId) {
+  return {
+    tenant_id: tenantId,
+    ...DEFAULT_SEARCH_PROFILE,
+    remote_regions: [...DEFAULT_SEARCH_PROFILE.remote_regions],
+    allowed_states: [...DEFAULT_SEARCH_PROFILE.allowed_states],
+    target_titles: [...DEFAULT_SEARCH_PROFILE.target_titles],
+    required_keywords: [...DEFAULT_SEARCH_PROFILE.required_keywords],
+    excluded_keywords: [...DEFAULT_SEARCH_PROFILE.excluded_keywords],
+    excluded_companies: [...DEFAULT_SEARCH_PROFILE.excluded_companies],
+    enabled_portals: [...DEFAULT_SEARCH_PROFILE.enabled_portals],
+    human_submit_required: HUMAN_SUBMIT_REQUIRED,
+    created_at: null,
+    updated_at: null
+  };
+}
+
+function buildDryRunQueries(profile, watchlist = []) {
+  const queries = [];
+  const titles = Array.isArray(profile?.target_titles) && profile.target_titles.length > 0
+    ? profile.target_titles
+    : ['Software Engineer'];
+  const portals = Array.isArray(profile?.enabled_portals) && profile.enabled_portals.length > 0
+    ? profile.enabled_portals
+    : DEFAULT_SEARCH_PROFILE.enabled_portals;
+  const requiredClause = Array.isArray(profile?.required_keywords) && profile.required_keywords.length > 0
+    ? profile.required_keywords.map((k) => `"${k}"`).join(' ')
+    : '';
+  const excludedClause = Array.isArray(profile?.excluded_keywords) && profile.excluded_keywords.length > 0
+    ? profile.excluded_keywords.map((k) => `-"${k}"`).join(' ')
+    : '';
+  const portalSiteClause = portals
+    .map((p) => PORTAL_SITE_MAP[p])
+    .filter(Boolean)
+    .map((site) => `site:${site}`)
+    .join(' OR ');
+  const siteFilter = portalSiteClause ? `(${portalSiteClause})` : '';
+
+  const locationLabel = [profile?.home_city, profile?.home_state].filter(Boolean).join(', ') || profile?.home_postal_code || '';
+
+  for (const title of titles.slice(0, 6)) {
+    const titleClause = `"${title}"`;
+    if (profile?.remote_enabled) {
+      const region = Array.isArray(profile.remote_regions) && profile.remote_regions.length > 0
+        ? profile.remote_regions[0]
+        : 'US-Nationwide';
+      queries.push({
+        mode: 'remote',
+        title,
+        region,
+        portals,
+        query: [siteFilter, titleClause, 'remote', region, requiredClause, excludedClause].filter(Boolean).join(' ')
+      });
+    }
+    if (profile?.hybrid_enabled && locationLabel) {
+      queries.push({
+        mode: 'hybrid',
+        title,
+        location: locationLabel,
+        max_radius_miles: profile.max_radius_miles ?? 50,
+        portals,
+        query: [siteFilter, titleClause, 'hybrid', `"${locationLabel}"`, requiredClause, excludedClause].filter(Boolean).join(' ')
+      });
+    }
+    if (profile?.onsite_enabled && locationLabel) {
+      queries.push({
+        mode: 'onsite',
+        title,
+        location: locationLabel,
+        max_radius_miles: profile.max_radius_miles ?? 50,
+        portals,
+        query: [siteFilter, titleClause, 'onsite', `"${locationLabel}"`, requiredClause, excludedClause].filter(Boolean).join(' ')
+      });
+    }
+  }
+
+  for (const item of watchlist) {
+    if (!item || item.enabled === false) continue;
+    const hintSite = item.portal_hint && PORTAL_SITE_MAP[item.portal_hint] ? `site:${PORTAL_SITE_MAP[item.portal_hint]}` : '';
+    const titleOrClause = titles.slice(0, 3).map((t) => `"${t}"`).join(' OR ');
+    queries.push({
+      mode: 'watchlist',
+      company_key: item.company_key,
+      display_name: item.display_name,
+      routing_mode: item.routing_mode,
+      careers_url: item.careers_url ?? null,
+      query: [hintSite, `"${item.display_name}"`, titleOrClause ? `(${titleOrClause})` : '', 'careers']
+        .filter(Boolean)
+        .join(' ')
+    });
+  }
+
+  return queries;
+}
+
+export async function handleGetSearchPreferences({ pool, tenantId, withTenantTx = withTenantTransaction }) {
+  return await withTenantTx(pool, tenantId, async (client) => {
+    const profileRes = await client.query(
+      `SELECT tenant_id, remote_enabled, remote_regions, hybrid_enabled, onsite_enabled,
+              home_city, home_state, home_postal_code, home_country,
+              max_commute_minutes, max_radius_miles, allowed_states,
+              target_titles, required_keywords, excluded_keywords, excluded_companies,
+              min_salary_remote, min_salary_hybrid, min_salary_onsite, min_fit_score,
+              enabled_portals, schedule_enabled, schedule_cron, schedule_timezone,
+              human_submit_required, created_at, updated_at
+       FROM app.search_profile
+       WHERE tenant_id = $1`,
+      [tenantId]
+    );
+    const watchlistRes = await client.query(
+      `SELECT watchlist_id, tenant_id, company_key, display_name, careers_url,
+              portal_hint, routing_mode, enabled, created_at, updated_at
+       FROM app.search_watchlist
+       ORDER BY display_name ASC`
+    );
+
+    const isDefault = profileRes.rows.length === 0;
+    const profile = isDefault ? synthesizeDefaultProfile(tenantId) : profileRes.rows[0];
+    return {
+      status: 200,
+      body: {
+        profile,
+        watchlist: watchlistRes.rows,
+        is_default: isDefault,
+        human_submit_required: HUMAN_SUBMIT_REQUIRED
+      }
+    };
+  });
+}
+
+export async function handlePutSearchPreferences({
+  pool,
+  tenantId,
+  body,
+  redisClient = null,
+  withTenantTx = withTenantTransaction
+}) {
+  const validated = validateSearchProfile(body);
+  if (!validated.ok) {
+    return fail(validated.status ?? 422, validated.error, { message: validated.message });
+  }
+  const p = validated.value;
+
+  const saved = await withTenantTx(pool, tenantId, async (client) => {
+    const res = await client.query(
+      `INSERT INTO app.search_profile (
+         tenant_id, remote_enabled, remote_regions, hybrid_enabled, onsite_enabled,
+         home_city, home_state, home_postal_code, home_country,
+         max_commute_minutes, max_radius_miles, allowed_states,
+         target_titles, required_keywords, excluded_keywords, excluded_companies,
+         min_salary_remote, min_salary_hybrid, min_salary_onsite, min_fit_score,
+         enabled_portals, schedule_enabled, schedule_cron, schedule_timezone,
+         human_submit_required
+       ) VALUES (
+         $1, $2, $3::text[], $4, $5,
+         $6, $7, $8, $9,
+         $10, $11, $12::text[],
+         $13::text[], $14::text[], $15::text[], $16::text[],
+         $17, $18, $19, $20,
+         $21::text[], $22, $23, $24,
+         TRUE
+       )
+       ON CONFLICT (tenant_id) DO UPDATE SET
+         remote_enabled = EXCLUDED.remote_enabled,
+         remote_regions = EXCLUDED.remote_regions,
+         hybrid_enabled = EXCLUDED.hybrid_enabled,
+         onsite_enabled = EXCLUDED.onsite_enabled,
+         home_city = EXCLUDED.home_city,
+         home_state = EXCLUDED.home_state,
+         home_postal_code = EXCLUDED.home_postal_code,
+         home_country = EXCLUDED.home_country,
+         max_commute_minutes = EXCLUDED.max_commute_minutes,
+         max_radius_miles = EXCLUDED.max_radius_miles,
+         allowed_states = EXCLUDED.allowed_states,
+         target_titles = EXCLUDED.target_titles,
+         required_keywords = EXCLUDED.required_keywords,
+         excluded_keywords = EXCLUDED.excluded_keywords,
+         excluded_companies = EXCLUDED.excluded_companies,
+         min_salary_remote = EXCLUDED.min_salary_remote,
+         min_salary_hybrid = EXCLUDED.min_salary_hybrid,
+         min_salary_onsite = EXCLUDED.min_salary_onsite,
+         min_fit_score = EXCLUDED.min_fit_score,
+         enabled_portals = EXCLUDED.enabled_portals,
+         schedule_enabled = EXCLUDED.schedule_enabled,
+         schedule_cron = EXCLUDED.schedule_cron,
+         schedule_timezone = EXCLUDED.schedule_timezone,
+         human_submit_required = TRUE,
+         updated_at = now()
+       RETURNING tenant_id, remote_enabled, remote_regions, hybrid_enabled, onsite_enabled,
+                 home_city, home_state, home_postal_code, home_country,
+                 max_commute_minutes, max_radius_miles, allowed_states,
+                 target_titles, required_keywords, excluded_keywords, excluded_companies,
+                 min_salary_remote, min_salary_hybrid, min_salary_onsite, min_fit_score,
+                 enabled_portals, schedule_enabled, schedule_cron, schedule_timezone,
+                 human_submit_required, created_at, updated_at`,
+      [
+        tenantId,
+        p.remote_enabled,
+        p.remote_regions,
+        p.hybrid_enabled,
+        p.onsite_enabled,
+        p.home_city,
+        p.home_state,
+        p.home_postal_code,
+        p.home_country,
+        p.max_commute_minutes,
+        p.max_radius_miles,
+        p.allowed_states,
+        p.target_titles,
+        p.required_keywords,
+        p.excluded_keywords,
+        p.excluded_companies,
+        p.min_salary_remote,
+        p.min_salary_hybrid,
+        p.min_salary_onsite,
+        p.min_fit_score,
+        p.enabled_portals,
+        p.schedule_enabled,
+        p.schedule_cron,
+        p.schedule_timezone
+      ]
+    );
+    return res.rows[0];
+  });
+
+  if (redisClient && redisClient.isOpen && typeof redisClient.publish === 'function') {
+    try {
+      await redisClient.publish(
+        SEARCH_PREFS_CHANNEL,
+        JSON.stringify({
+          tenant_id: tenantId,
+          updated_at: saved?.updated_at ?? new Date().toISOString(),
+          human_submit_required: HUMAN_SUBMIT_REQUIRED
+        })
+      );
+    } catch {
+      // Redis publish is best-effort; DB write already committed.
+    }
+  }
+
+  return {
+    status: 200,
+    body: {
+      profile: saved,
+      human_submit_required: HUMAN_SUBMIT_REQUIRED
+    }
+  };
+}
+
+export async function handleUpsertWatchlist({ pool, tenantId, body, withTenantTx = withTenantTransaction }) {
+  if (!isPlainObject(body)) {
+    return fail(422, 'INVALID_BODY');
+  }
+
+  const displayName = typeof body.display_name === 'string' ? body.display_name.trim() : '';
+  if (!displayName || displayName.length > 160) {
+    return fail(422, 'INVALID_DISPLAY_NAME', { message: 'display_name is required (<= 160 chars).' });
+  }
+
+  const companyKey = normalizeCompanyKey(body.company_key ?? displayName);
+  if (!companyKey) {
+    return fail(422, 'INVALID_COMPANY_KEY', { message: 'Unable to derive a valid company_key slug.' });
+  }
+
+  let careersUrl = null;
+  if (body.careers_url !== undefined && body.careers_url !== null && body.careers_url !== '') {
+    if (typeof body.careers_url !== 'string' || body.careers_url.length > 500) {
+      return fail(422, 'INVALID_CAREERS_URL');
+    }
+    const trimmed = body.careers_url.trim();
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return fail(422, 'INVALID_CAREERS_URL', { message: 'careers_url must use http or https.' });
+      }
+      careersUrl = parsed.toString();
+    } catch {
+      return fail(422, 'INVALID_CAREERS_URL', { message: 'careers_url must be a valid URL.' });
+    }
+  }
+
+  let portalHint = null;
+  if (body.portal_hint !== undefined && body.portal_hint !== null && body.portal_hint !== '') {
+    if (typeof body.portal_hint !== 'string' || !WATCHLIST_PORTAL_HINTS.includes(body.portal_hint.trim().toLowerCase())) {
+      return fail(422, 'INVALID_PORTAL_HINT', {
+        message: `portal_hint must be one of: ${WATCHLIST_PORTAL_HINTS.join(', ')}.`
+      });
+    }
+    portalHint = body.portal_hint.trim().toLowerCase();
+  }
+
+  const routingMode = body.routing_mode ?? 'target_company_learning';
+  if (typeof routingMode !== 'string' || !WATCHLIST_ROUTING_MODES.includes(routingMode)) {
+    return fail(422, 'INVALID_ROUTING_MODE', {
+      message: `routing_mode must be one of: ${WATCHLIST_ROUTING_MODES.join(', ')}.`
+    });
+  }
+
+  const enabled = body.enabled === undefined ? true : body.enabled;
+  if (typeof enabled !== 'boolean') {
+    return fail(422, 'VALIDATION_FAILED', { message: 'enabled must be a boolean.' });
+  }
+
+  return await withTenantTx(pool, tenantId, async (client) => {
+    const res = await client.query(
+      `INSERT INTO app.search_watchlist (
+         tenant_id, company_key, display_name, careers_url, portal_hint, routing_mode, enabled
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (tenant_id, company_key) DO UPDATE SET
+         display_name = EXCLUDED.display_name,
+         careers_url = EXCLUDED.careers_url,
+         portal_hint = EXCLUDED.portal_hint,
+         routing_mode = EXCLUDED.routing_mode,
+         enabled = EXCLUDED.enabled,
+         updated_at = now()
+       RETURNING watchlist_id, tenant_id, company_key, display_name, careers_url,
+                 portal_hint, routing_mode, enabled, created_at, updated_at`,
+      [tenantId, companyKey, displayName, careersUrl, portalHint, routingMode, enabled]
+    );
+    return {
+      status: 200,
+      body: {
+        item: res.rows[0],
+        human_submit_required: HUMAN_SUBMIT_REQUIRED
+      }
+    };
+  });
+}
+
+export async function handleDeleteWatchlist({ pool, tenantId, companyKey, withTenantTx = withTenantTransaction }) {
+  const normalized = normalizeCompanyKey(companyKey);
+  if (!normalized) {
+    return fail(400, 'INVALID_COMPANY_KEY');
+  }
+
+  return await withTenantTx(pool, tenantId, async (client) => {
+    const res = await client.query(
+      `DELETE FROM app.search_watchlist
+       WHERE company_key = $1
+       RETURNING company_key`,
+      [normalized]
+    );
+    if (res.rows.length === 0) {
+      return fail(404, 'NOT_FOUND');
+    }
+    return {
+      status: 200,
+      body: {
+        deleted: true,
+        company_key: res.rows[0].company_key,
+        human_submit_required: HUMAN_SUBMIT_REQUIRED
+      }
+    };
+  });
+}
+
+export async function handlePreviewSearchQueries({ pool, tenantId, body, withTenantTx = withTenantTransaction }) {
+  if (body !== undefined && body !== null && !isPlainObject(body)) {
+    return fail(422, 'INVALID_BODY');
+  }
+
+  return await withTenantTx(pool, tenantId, async (client) => {
+    const profileRes = await client.query(
+      `SELECT tenant_id, remote_enabled, remote_regions, hybrid_enabled, onsite_enabled,
+              home_city, home_state, home_postal_code, home_country,
+              max_commute_minutes, max_radius_miles, allowed_states,
+              target_titles, required_keywords, excluded_keywords, excluded_companies,
+              min_salary_remote, min_salary_hybrid, min_salary_onsite, min_fit_score,
+              enabled_portals, schedule_enabled, schedule_cron, schedule_timezone,
+              human_submit_required
+       FROM app.search_profile
+       WHERE tenant_id = $1`,
+      [tenantId]
+    );
+    const watchlistRes = await client.query(
+      `SELECT company_key, display_name, careers_url, portal_hint, routing_mode, enabled
+       FROM app.search_watchlist
+       WHERE enabled = TRUE
+       ORDER BY display_name ASC`
+    );
+
+    const baseProfile = profileRes.rows[0] ?? synthesizeDefaultProfile(tenantId);
+    const previewProfile = body && isPlainObject(body) ? { ...baseProfile, ...body } : baseProfile;
+    if (previewProfile.human_submit_required === false) {
+      return fail(422, 'GR04_HUMAN_SUBMIT_REQUIRED', {
+        message: 'GR-04 prohibits setting human_submit_required to false.'
+      });
+    }
+
+    const queries = buildDryRunQueries(previewProfile, watchlistRes.rows);
+    return {
+      status: 200,
+      body: {
+        queries,
+        human_submit_required: HUMAN_SUBMIT_REQUIRED
+      }
+    };
+  });
 }
 
 export function createCareerApiRouter({
@@ -103,6 +520,32 @@ export function createCareerApiRouter({
       const { tenantId } = principal;
 
       try {
+        // GET /v1/search-preferences
+        if (method === 'GET' && path === '/v1/search-preferences') {
+          return await handleGetSearchPreferences({ pool, tenantId, withTenantTx });
+        }
+
+        // PUT /v1/search-preferences
+        if (method === 'PUT' && path === '/v1/search-preferences') {
+          return await handlePutSearchPreferences({ pool, tenantId, body, redisClient, withTenantTx });
+        }
+
+        // POST /v1/search-preferences/watchlist
+        if (method === 'POST' && path === '/v1/search-preferences/watchlist') {
+          return await handleUpsertWatchlist({ pool, tenantId, body, withTenantTx });
+        }
+
+        // DELETE /v1/search-preferences/watchlist/:companyKey
+        if (method === 'DELETE' && /^\/v1\/search-preferences\/watchlist\/[^/]+$/.test(path)) {
+          const companyKey = decodeURIComponent(path.slice('/v1/search-preferences/watchlist/'.length));
+          return await handleDeleteWatchlist({ pool, tenantId, companyKey, withTenantTx });
+        }
+
+        // POST /v1/search-preferences/preview-queries
+        if (method === 'POST' && path === '/v1/search-preferences/preview-queries') {
+          return await handlePreviewSearchQueries({ pool, tenantId, body, withTenantTx });
+        }
+
         // POST /v1/queue/import
         if (method === 'POST' && path === '/v1/queue/import') {
           if (!isPlainObject(body)) {
