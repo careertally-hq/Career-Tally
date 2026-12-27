@@ -32,6 +32,11 @@ Remove `--dry-run` once the preview looks clean and `CAREER_API_URL` + `CAREER_A
 - `scripts/run-4stage-doc-update.ps1` bundles git diff, demo manifest, impacted docs, and 7-volume manual checks for release reviews.
 - `.github/workflows/docs-freshness.yml` and `python scripts/secret_guard.py` gate documentation and secret hygiene in CI.
 
+## 5. Community & Hermes-Agent Discord Bridge (`Career-Tally-HQ`)
+- **Blueprint & AutoMod Rules:** [discord/README.md](../../discord/README.md) (`DISCORD_INVITE_URL`, placeholder `https://discord.gg/career-tally-hq`)
+- **Bridge Spec & Allowlisted Commands:** [discord/hermes_integration.md](../../discord/hermes_integration.md) (`/sync-status`, `/queue-digest`, `/packet-draft`, `/doc-lookup`) — zero secrets, `GR-04: human_submit_required: true`.
+- **Sanitized Config Template:** [discord/hermes-discord.example.json](../../discord/hermes-discord.example.json)
+
 ---
 
 Prev: [Volume 06: Billing & Gateways](./06-saas-admin-billing-and-gateways.md) | [Docs Hub](../README.md)

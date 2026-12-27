@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.0.0",
+  "server_name": "Career-Tally-HQ",
+  "human_submit_required": true,
+  "categories": [
+    {
+      "id": "welcome_and_rules",
+      "name": "Welcome & Rules",
+      "position": 1,
+      "channels": [
+        {
+          "name": "welcome",
+          "type": "text",
+          "read_only": true,
+          "topic": "Start here: Career-Tally-HQ overview, role selection, and links to docs/manuals."
+        },
+        {
+          "name": "rules-and-gr04",
+          "type": "text",
+          "read_only": true,
+          "topic": "Zero-leak rules, no-PII policy, No Source No Print, and GR-04 (human_submit_required: true)."
+        },
+        {
+          "name": "announcements",
+          "type": "announcement",
+          "read_only": true,
+          "topic": "Project announcements, beta cohort updates, and roadmap milestones."
+        },
+        {
+          "name": "releases",
+          "type": "announcement",
+          "read_only": true,
+          "topic": "Tagged releases, changelog highlights, and migration notes."
+        }
+      ]
+    },
+    {
+      "id": "community_forums",
+      "name": "Community Forums",
+      "position": 2,
+      "channels": [
+        {
+          "name": "resume-tear-downs",
+          "type": "forum",
+          "read_only": false,
+          "topic": "Sanitized resume critiques ONLY. Strip names, emails, phones, addresses, and private URLs.",
+          "tags": ["sanitized", "onyx-pdf", "layout", "metrics", "entry-level", "senior-pm", "engineering"]
+        },
+        {
+          "name": "ats-and-targeting",
+          "type": "forum",
+          "read_only": false,
+          "topic": "Role targeting, keyword alignment, search preferences, and ATS parsing tips.",
+          "tags": ["workday", "greenhouse", "lever", "ashby", "search-prefs", "watchlist"]
+        },
+        {
+          "name": "interview-prep",
+          "type": "forum",
+          "read_only": false,
+          "topic": "STAR stories, evidence-backed talking points, system design, and debrief patterns.",
+          "tags": ["star-story", "behavioral", "technical", "executive", "debrief"]
+        },
+        {
+          "name": "self-host-troubleshooting",
+          "type": "forum",
+          "read_only": false,
+          "topic": "Docker Compose, Unraid, PostgreSQL 18 + pgvector, Redis ACL, Node-RED, and secrets hygiene.",
+          "tags": ["docker", "unraid", "postgres-18", "pgvector", "redis", "nodered", "mcp", "solved"]
+        }
+      ]
+    },
+    {
+      "id": "product_and_telemetry",
+      "name": "Product & Telemetry",
+      "position": 3,
+      "channels": [
+        {
+          "name": "beta-feedback",
+          "type": "text",
+          "read_only": false,
+          "allowed_write_roles": ["core_maintainer", "operator", "beta_tester"],
+          "topic": "Sanitized UX bugs, accessibility reports, and workflow friction from beta cohorts."
+        },
+        {
+          "name": "feature-requests",
+          "type": "text",
+          "read_only": false,
+          "topic": "Structured enhancement ideas aligned with GR-04 and No Source, No Print."
+        },
+        {
+          "name": "sync-status-digests",
+          "type": "text",
+          "read_only": true,
+          "bot_writers": ["hermes_agent"],
+          "topic": "Read-only redacted health and count digests from /v1/system/sync-status. Zero raw secrets."
+        }
+      ]
+    },
+    {
+      "id": "agent_ops",
+      "name": "Agent Ops",
+      "position": 4,
+      "restricted": true,
+      "allowed_roles": ["core_maintainer", "operator", "hermes_agent"],
+      "channels": [
+        {
+          "name": "hermes-commands",
+          "type": "text",
+          "read_only": false,
+          "topic": "Allowlisted Hermes slash commands (/sync-status, /queue-digest, /packet-draft, /doc-lookup)."
+        },
+        {
+          "name": "queue-approvals",
+          "type": "text",
+          "read_only": false,
+          "topic": "Explicit GR-04 human-in-the-loop approval gate (human_submit_required: true). Never auto-submits."
+        }
+      ]
+    }
+  ]
+}
