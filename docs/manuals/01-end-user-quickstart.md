@@ -28,6 +28,9 @@ Career Tally **never** auto-submits job applications (`human_submit_required: tr
 2. **Layout & Print Audit:** Verify zero pipe (`|`) artifacts and strict 1-page cover letter bounds.
 3. **Explicit Approval:** Toggle human sign-off and submit through the employer portal yourself.
 
+## 5. Community & Discord (`Career-Tally-HQ`)
+Need peer critique on a **sanitized** resume or help configuring Search Preferences? Join **Career-Tally-HQ** (`DISCORD_INVITE_URL`, placeholder `https://discord.gg/career-tally-hq`) and see [Discord Blueprint](../../discord/README.md). Strip all PII and never post real tokens or private URLs.
+
 ---
 
 Next: [Volume 02: Applications & Packets](./02-end-user-applications-and-packets.md) | [Docs Hub](../README.md)

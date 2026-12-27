@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.0.0",
+  "human_submit_required": true,
+  "env_refs": {
+    "hermes_api_url": "${HERMES_API_URL}",
+    "career_api_url": "${CAREER_API_URL}",
+    "discord_bot_token_file": "${DISCORD_BOT_TOKEN_FILE}",
+    "career_api_token_file": "${CAREER_API_TOKEN_FILE}",
+    "discord_guild_id": "${DISCORD_GUILD_ID}"
+  },
+  "channels": {
+    "sync_status_digests": "${DISCORD_CHANNEL_SYNC_STATUS_ID}",
+    "hermes_commands": "${DISCORD_CHANNEL_HERMES_COMMANDS_ID}",
+    "queue_approvals": "${DISCORD_CHANNEL_QUEUE_APPROVALS_ID}",
+    "self_host_troubleshooting": "${DISCORD_CHANNEL_SELF_HOST_ID}"
+  },
+  "allowed_commands": [
+    {
+      "name": "sync-status",
+      "method": "GET",
+      "endpoint": "/v1/system/sync-status",
+      "read_only": true,
+      "redact_output": true
+    },
+    {
+      "name": "queue-digest",
+      "method": "GET",
+      "endpoint": "/v1/queue?limit=10",
+      "read_only": true,
+      "redact_output": true,
+      "include_gr04_footer": true
+    },
+    {
+      "name": "packet-draft",
+      "method": "POST",
+      "endpoint": "/career-tally/prepare",
+      "read_only": false,
+      "draft_only": true,
+      "require_human_submit": true,
+      "allowed_roles": ["core_maintainer", "operator"]
+    },
+    {
+      "name": "doc-lookup",
+      "source": "docs/manuals/",
+      "read_only": true,
+      "redact_output": true
+    }
+  ],
+  "redaction": {
+    "block_private_ips": true,
+    "block_tailscale_cgnat": true,
+    "block_secret_prefixes": ["sk-", "ghp_", "github_pat_", "AKIA", "AIza", "Bearer "],
+    "block_private_key_headers": true,
+    "block_discord_webhooks": true,
+    "max_message_chars": 1900
+  },
+  "digests": {
+    "sync_status_schedule_cron": "0 8 * * *",
+    "timezone": "America/New_York",
+    "enabled": false
+  }
+}

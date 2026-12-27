@@ -170,6 +170,15 @@ git diff --check
 
 ---
 
+## Community & Discord (`Career-Tally-HQ`)
+
+Join the sanitized **Career-Tally-HQ** community for peer resume tear-downs (strictly PII-scrubbed), ATS targeting, interview prep, self-hosting help, and beta feedback:
+- **Discord Invite (placeholder until vanity/permanent invite is live; configurable via `DISCORD_INVITE_URL`):** `https://discord.gg/career-tally-hq`
+- **Server Blueprint, Roles & AutoMod Guide:** [`discord/README.md`](./discord/README.md) ([`roles.json`](./discord/roles.json), [`channels.json`](./discord/channels.json), [`setup_guide.md`](./discord/setup_guide.md))
+- **Hermes-Agent Bridge Spec:** [`discord/hermes_integration.md`](./discord/hermes_integration.md) (read/draft-only, `GR-04: human_submit_required: true`, zero raw secrets)
+
+---
+
 ## Acknowledgments & Inspiration
 
 A warm thank-you to **[Reactive Resume](https://github.com/reactive-resume/reactive-resume)** (created by Amruth Pillai) and its **Onyx** template design philosophy. Reactive Resume sets the gold standard for privacy-first, open-source visual resume editing and portable structured schemas—and directly inspired CareerTally's Onyx layout standards and deterministic print-audit pipeline. CareerTally is built to complement visual resume editors by focusing upstream on the relational career ledger, adaptive gap validation, and employer readability loop.

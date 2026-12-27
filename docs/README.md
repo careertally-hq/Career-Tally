@@ -16,6 +16,7 @@ Welcome to the canonical documentation hub for **Career Tally** (public engine, 
 7. [Volume 07: MCP & Automation Reference](./manuals/07-mcp-and-automation-reference.md) — Streamable HTTP `/mcp`, `/v1/search-preferences*`, `capture-demos.ts`, CI gates.
 
 ## Additional References
+- **[Community & Discord (`Career-Tally-HQ`)](../discord/README.md)** — Server blueprint, roles/channels JSON, AutoMod rules, and zero-leak Hermes-Agent bridge spec. Invite placeholder (`DISCORD_INVITE_URL`): `https://discord.gg/career-tally-hq`
 - [Historical Start-Here Index](./00-start-here/README.md)
 - [Hosting Guides](./hosting/LINUX_UNRAID.md) | [macOS](./hosting/MACOS.md) | [Windows / WSL2](./hosting/WINDOWS_WSL2.md)
 - [Architecture Decision Records](./adr/README.md)

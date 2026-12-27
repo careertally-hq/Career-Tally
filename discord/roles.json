@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0.0",
+  "server_name": "Career-Tally-HQ",
+  "human_submit_required": true,
+  "roles": [
+    {
+      "id": "core_maintainer",
+      "name": "Core Maintainer",
+      "color": "#22D3EE",
+      "hoist": true,
+      "mentionable": false,
+      "position": 60,
+      "permissions": [
+        "ADMINISTRATOR"
+      ],
+      "scope": "Repository and Discord governance, release announcements, moderation escalation"
+    },
+    {
+      "id": "operator",
+      "name": "Operator",
+      "color": "#0EA5E9",
+      "hoist": true,
+      "mentionable": true,
+      "position": 50,
+      "permissions": [
+        "MANAGE_CHANNELS",
+        "MANAGE_MESSAGES",
+        "MANAGE_THREADS",
+        "KICK_MEMBERS",
+        "MODERATE_MEMBERS",
+        "VIEW_AUDIT_LOG"
+      ],
+      "scope": "Self-hosted infra ops, Agent Ops moderation, queue approval oversight"
+    },
+    {
+      "id": "hermes_agent",
+      "name": "Hermes Agent",
+      "color": "#14B8A6",
+      "hoist": true,
+      "mentionable": false,
+      "position": 40,
+      "permissions": [
+        "VIEW_CHANNEL",
+        "SEND_MESSAGES",
+        "SEND_MESSAGES_IN_THREADS",
+        "EMBED_LINKS",
+        "READ_MESSAGE_HISTORY",
+        "USE_APPLICATION_COMMANDS"
+      ],
+      "scope": "Restricted bot role scoped exclusively to #sync-status-digests, #hermes-commands, and #queue-approvals"
+    },
+    {
+      "id": "beta_tester",
+      "name": "Beta Tester",
+      "color": "#A78BFA",
+      "hoist": true,
+      "mentionable": false,
+      "position": 30,
+      "permissions": [
+        "VIEW_CHANNEL",
+        "SEND_MESSAGES",
+        "SEND_MESSAGES_IN_THREADS",
+        "CREATE_PUBLIC_THREADS",
+        "ADD_REACTIONS",
+        "USE_APPLICATION_COMMANDS"
+      ],
+      "scope": "Early web UI and SaaS beta cohort; posts sanitized feedback in #beta-feedback"
+    },
+    {
+      "id": "self_hoster",
+      "name": "Self-Hoster",
+      "color": "#34D399",
+      "hoist": false,
+      "mentionable": false,
+      "position": 20,
+      "permissions": [
+        "VIEW_CHANNEL",
+        "SEND_MESSAGES",
+        "SEND_MESSAGES_IN_THREADS",
+        "CREATE_PUBLIC_THREADS",
+        "ADD_REACTIONS"
+      ],
+      "scope": "Unraid, Docker Compose, PostgreSQL 18 + pgvector, Redis ACL, and secrets hygiene support"
+    },
+    {
+      "id": "ats_resume_reviewer",
+      "name": "ATS & Resume Reviewer",
+      "color": "#FBBF24",
+      "hoist": false,
+      "mentionable": true,
+      "position": 15,
+      "permissions": [
+        "VIEW_CHANNEL",
+        "SEND_MESSAGES",
+        "SEND_MESSAGES_IN_THREADS",
+        "ADD_REACTIONS"
+      ],
+      "scope": "Peer feedback on anonymized resumes and ATS targeting (strictly no PII)"
+    },
+    {
+      "id": "job_seeker",
+      "name": "Job Seeker",
+      "color": "#94A3B8",
+      "hoist": false,
+      "mentionable": false,
+      "position": 10,
+      "default_on_verify": true,
+      "permissions": [
+        "VIEW_CHANNEL",
+        "SEND_MESSAGES",
+        "SEND_MESSAGES_IN_THREADS",
+        "CREATE_PUBLIC_THREADS",
+        "ADD_REACTIONS",
+        "READ_MESSAGE_HISTORY"
+      ],
+      "scope": "Default verified community role for forums, announcements, and sanitized Q&A"
+    }
+  ]
+}
