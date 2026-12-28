@@ -16,11 +16,11 @@
 ### `GET /v1/system/sync-status`
 - Bearer-authenticated live telemetry endpoint powering the `career-web` **AI & Docker Sync Status** banner/drawer.
 - Reports:
-  - `postgres`: status, `pgvector` version, active migration level (`0008`), tenant counts (`applications`, `career_artifact`, `opportunity_queue`, `search_profile`, `search_watchlist`).
+  - `postgres`: status, `pgvector` version, active migration level (`0008`), tenant counts (`applications`, `career_artifact`, `opportunity_queue`, `legacy_queue` fallback when `opportunity_queue` is empty, `synthetic_artifacts`, `search_profile`, `search_watchlist`).
   - `redis`: status and active intake lock count (`lock:intake:*`).
   - `litellm`: reachability for `ct-private` and `ct-embed`.
   - `nodered`: webhook health probe for queue/prepare endpoints.
-  - `hermes`: last `8 AM` search runner and `2 AM` apply runner timestamps derived from `ops` / `queue_event` records.
+  - `hermes`: last `8 AM` search runner and `2 AM` apply runner timestamps (plus `cron_source`: `hermes_jobs_json` when optional read-only `HERMES_CRON_JOBS_FILE` is mounted, `postgres_queue` from `ops.opportunity_queue` / `public.career_tally_queue` fallback, or `none`).
 
 ---
 

@@ -177,3 +177,45 @@ test('sync-status isolates failed table queries with SAVEPOINT so search_profile
   assert.ok(seenSql.some((s) => s.startsWith('SAVEPOINT ')));
   assert.ok(seenSql.some((s) => s.startsWith('ROLLBACK TO SAVEPOINT ')));
 });
+
+test('sync-status falls back to public.career_tally_queue when ops.opportunity_queue is empty', async () => {
+  const fakeClient = {
+    async query(sql) {
+      if (sql.includes('COUNT(*)::int AS cnt FROM ops.opportunity_queue')) return { rows: [{ cnt: 0 }] };
+      if (sql.includes('COUNT(*)::int AS cnt FROM public.career_tally_queue')) return { rows: [{ cnt: 51 }] };
+      if (sql.includes('FROM public.career_tally_queue')) {
+        return {
+          rows: [{
+            last_search_runner_at: '2026-12-14T13:03:48.000Z',
+            last_apply_runner_at: '2026-12-26T07:00:00.000Z'
+          }]
+        };
+      }
+      if (sql.includes("generic_purpose LIKE 'synthetic:%'")) return { rows: [{ cnt: 1 }] };
+      if (sql.includes('app.career_artifact')) return { rows: [{ cnt: 12 }] };
+      return { rows: [{ cnt: 0 }] };
+    }
+  };
+  const router = createCareerApiRouter({
+    pool: { dummy: true },
+    tokenEntries: TOKEN_ENTRIES,
+    withTenantTx: async (_pool, _tenantId, fn) => fn(fakeClient),
+    checkPgHealth: async () => ({
+      postgres: { status: 'ok' },
+      pgvector: { status: 'ok', version: '1.0.0' }
+    }),
+    checkRedis: async () => ({ status: 'ok' })
+  });
+  const res = await router.handle({
+    method: 'GET',
+    path: '/v1/system/sync-status',
+    headers: { authorization: 'Bearer tok-alpha' }
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.postgres.counts.opportunity_queue, 0);
+  assert.equal(res.body.postgres.counts.legacy_queue, 51);
+  assert.equal(res.body.postgres.counts.synthetic_artifacts, 1);
+  assert.equal(res.body.hermes.last_search_runner_at, '2026-12-14T13:03:48.000Z');
+  assert.equal(res.body.hermes.last_apply_runner_at, '2026-12-26T07:00:00.000Z');
+  assert.equal(res.body.hermes.cron_source, 'postgres_queue');
+});

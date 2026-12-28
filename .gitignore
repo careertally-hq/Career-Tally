@@ -201,3 +201,4 @@ node_modules/
 !apps/career-web/src/lib/**
 
 .tmp/
+agy_discord_dual_bot_audit.md
