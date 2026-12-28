@@ -53,6 +53,8 @@ export type SyncStatusResponse = {
       applications: number;
       career_artifact: number;
       opportunity_queue: number;
+      legacy_queue?: number;
+      synthetic_artifacts?: number;
       search_profile: number;
       search_watchlist: number;
     };
@@ -60,7 +62,7 @@ export type SyncStatusResponse = {
   redis?: { status?: string; active_intake_locks?: number };
   litellm?: { status?: string; models?: Record<string, string> };
   nodered?: { status?: string; webhooks?: Record<string, string> };
-  hermes?: { last_search_runner_at?: string | null; last_apply_runner_at?: string | null };
+  hermes?: { last_search_runner_at?: string | null; last_apply_runner_at?: string | null; cron_source?: string };
   timestamp?: string;
 };
 

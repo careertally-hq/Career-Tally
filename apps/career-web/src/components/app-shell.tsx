@@ -404,10 +404,26 @@ function SystemStatus({ open, onOpenChange }: { open: boolean; onOpenChange: (op
               <span className="font-mono text-xs">{syncData?.postgres?.migration_level ?? "—"}</span>
             </StatusRow>
             <StatusRow label="Queue / Apps / Artifacts">
-              <span className="font-mono text-xs">
-                {syncData?.postgres?.counts
-                  ? `${syncData.postgres.counts.opportunity_queue} / ${syncData.postgres.counts.applications} / ${syncData.postgres.counts.career_artifact}`
-                  : "—"}
+              <span className="flex flex-wrap items-center justify-end gap-1.5 font-mono text-xs">
+                {syncData?.postgres?.counts ? (
+                  <>
+                    <span>
+                      {syncData.postgres.counts.opportunity_queue}
+                      {syncData.postgres.counts.legacy_queue
+                        ? ` (+${syncData.postgres.counts.legacy_queue} legacy)`
+                        : ""}
+                      {" / "}
+                      {syncData.postgres.counts.applications}
+                      {" / "}
+                      {syncData.postgres.counts.career_artifact}
+                    </span>
+                    {syncData.postgres.counts.synthetic_artifacts ? (
+                      <Pill tone="warning">{syncData.postgres.counts.synthetic_artifacts} synthetic</Pill>
+                    ) : null}
+                  </>
+                ) : (
+                  "—"
+                )}
               </span>
             </StatusRow>
             <StatusRow label="Search Profile / Watchlist">

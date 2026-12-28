@@ -480,6 +480,7 @@ export async function handleGetSyncStatus({
   litellmBaseUrl = process.env.LITELLM_BASE_URL || '',
   litellmApiKey = process.env.LITELLM_API_KEY || '',
   noderedBaseUrl = process.env.NODERED_BASE_URL || '',
+  hermesCronJobsFile = process.env.HERMES_CRON_JOBS_FILE || '',
   fetchImpl = globalThis.fetch
 }) {
   const [pgHealth, redisHealth] = await Promise.all([
@@ -488,16 +489,20 @@ export async function handleGetSyncStatus({
   ]);
 
   let migrationLevel = null;
+  let queueSource = 'opportunity_queue';
   let counts = {
     applications: 0,
     career_artifact: 0,
     opportunity_queue: 0,
+    legacy_queue: 0,
+    synthetic_artifacts: 0,
     search_profile: 0,
     search_watchlist: 0
   };
   let hermes = {
     last_search_runner_at: null,
-    last_apply_runner_at: null
+    last_apply_runner_at: null,
+    cron_source: 'none'
   };
 
   if (pool && pgHealth.postgres.status === 'ok') {
@@ -527,6 +532,9 @@ export async function handleGetSyncStatus({
 
       const appCnt = await safeScalar(`SELECT COUNT(*)::int AS cnt FROM public.applications`);
       const artCnt = await safeScalar(`SELECT COUNT(*)::int AS cnt FROM app.career_artifact`);
+      const synthArtCnt =
+        (await safeScalar(`SELECT COUNT(*)::int AS cnt FROM app.career_artifact WHERE generic_purpose LIKE 'synthetic:%'`)) ??
+        { cnt: 0 };
       const qCnt = await safeScalar(`SELECT COUNT(*)::int AS cnt FROM ops.opportunity_queue`);
       const spCnt = await safeScalar(`SELECT COUNT(*)::int AS cnt FROM app.search_profile`);
       const wlCnt = await safeScalar(`SELECT COUNT(*)::int AS cnt FROM app.search_watchlist`);
@@ -537,20 +545,71 @@ export async function handleGetSyncStatus({
          FROM ops.opportunity_queue`
       );
 
+      let legacyQueueCount = 0;
+      let lastSearchAt = hermesRow?.last_search_runner_at ?? null;
+      let lastApplyAt = hermesRow?.last_apply_runner_at ?? null;
+      if ((qCnt?.cnt ?? 0) === 0) {
+        const legacyCnt = await safeScalar(`SELECT COUNT(*)::int AS cnt FROM public.career_tally_queue`);
+        legacyQueueCount = legacyCnt?.cnt ?? 0;
+        if (legacyQueueCount > 0) {
+          queueSource = 'legacy_queue';
+          const legacyTs = await safeScalar(
+            `SELECT
+               MAX(created_at) AS last_search_runner_at,
+               MAX(COALESCE(queued_for_apply_at, updated_at)) AS last_apply_runner_at
+             FROM public.career_tally_queue`
+          );
+          if (!lastSearchAt && legacyTs?.last_search_runner_at) {
+            lastSearchAt = legacyTs.last_search_runner_at;
+          }
+          if (!lastApplyAt && legacyTs?.last_apply_runner_at) {
+            lastApplyAt = legacyTs.last_apply_runner_at;
+          }
+        }
+      }
+
       counts = {
         applications: appCnt?.cnt ?? 0,
         career_artifact: artCnt?.cnt ?? 0,
         opportunity_queue: qCnt?.cnt ?? 0,
+        legacy_queue: legacyQueueCount,
+        synthetic_artifacts: synthArtCnt?.cnt ?? 0,
         search_profile: spCnt?.cnt ?? 0,
         search_watchlist: wlCnt?.cnt ?? 0
       };
       hermes = {
-        last_search_runner_at: hermesRow?.last_search_runner_at ?? null,
-        last_apply_runner_at: hermesRow?.last_apply_runner_at ?? null
+        last_search_runner_at: lastSearchAt,
+        last_apply_runner_at: lastApplyAt,
+        cron_source: lastSearchAt || lastApplyAt ? 'postgres_queue' : 'none'
       };
     }).catch(() => {
       // Keep graceful defaults when DB tables are partially migrated or mocked.
     });
+  }
+
+  // Optional read-only Hermes cron metadata when mounted/available (never fails if absent).
+  if (hermesCronJobsFile) {
+    try {
+      const { readFileSync, existsSync } = await import('node:fs');
+      if (existsSync(hermesCronJobsFile)) {
+        const raw = JSON.parse(readFileSync(hermesCronJobsFile, 'utf8'));
+        const jobs = Array.isArray(raw) ? raw : Array.isArray(raw?.jobs) ? raw.jobs : [];
+        for (const job of jobs) {
+          const name = String(job?.name ?? '');
+          const lastRun = job?.last_run_at ?? job?.last_run ?? null;
+          if (!lastRun) continue;
+          if (name.includes('search-audit-8am')) {
+            hermes.last_search_runner_at = String(lastRun);
+            hermes.cron_source = 'hermes_jobs_json';
+          } else if (name.includes('apply-runner-2am')) {
+            hermes.last_apply_runner_at = String(lastRun);
+            hermes.cron_source = 'hermes_jobs_json';
+          }
+        }
+      }
+    } catch {
+      // Fail silently if cron metadata is unreadable.
+    }
   }
 
   let activeIntakeLocks = 0;
