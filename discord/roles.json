@@ -1,119 +1,113 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "server_name": "Career-Tally-HQ",
   "human_submit_required": true,
   "roles": [
     {
-      "id": "core_maintainer",
-      "name": "Core Maintainer",
+      "id": "founder_maintainer",
+      "name": "Founder / Maintainer",
       "color": "#22D3EE",
       "hoist": true,
-      "mentionable": false,
-      "position": 60,
+      "mentionable": true,
+      "position": 9,
       "permissions": [
-        "ADMINISTRATOR"
+        "KICK_MEMBERS",
+        "BAN_MEMBERS",
+        "ADMINISTRATOR",
+        "MANAGE_CHANNELS",
+        "MANAGE_GUILD",
+        "MANAGE_MESSAGES",
+        "MENTION_EVERYONE",
+        "MANAGE_ROLES",
+        "MANAGE_WEBHOOKS",
+        "MANAGE_THREADS",
+        "MODERATE_MEMBERS"
       ],
       "scope": "Repository and Discord governance, release announcements, moderation escalation"
     },
     {
-      "id": "operator",
-      "name": "Operator",
-      "color": "#0EA5E9",
-      "hoist": true,
-      "mentionable": true,
-      "position": 50,
-      "permissions": [
-        "MANAGE_CHANNELS",
-        "MANAGE_MESSAGES",
-        "MANAGE_THREADS",
-        "KICK_MEMBERS",
-        "MODERATE_MEMBERS",
-        "VIEW_AUDIT_LOG"
-      ],
-      "scope": "Self-hosted infra ops, Agent Ops moderation, queue approval oversight"
-    },
-    {
-      "id": "hermes_agent",
-      "name": "Hermes Agent",
+      "id": "career_tally_hermes",
+      "name": "career_tally_hermes",
       "color": "#14B8A6",
       "hoist": true,
       "mentionable": false,
-      "position": 40,
+      "managed": true,
+      "position": 8,
       "permissions": [
-        "VIEW_CHANNEL",
-        "SEND_MESSAGES",
-        "SEND_MESSAGES_IN_THREADS",
-        "EMBED_LINKS",
-        "READ_MESSAGE_HISTORY",
-        "USE_APPLICATION_COMMANDS"
+        "ADMINISTRATOR"
       ],
-      "scope": "Restricted bot role scoped exclusively to #sync-status-digests, #hermes-commands, and #queue-approvals"
+      "scope": "Managed bot integration role (review note: scope down from ADMINISTRATOR when least-privilege overwrites are finalized)"
     },
     {
-      "id": "beta_tester",
-      "name": "Beta Tester",
-      "color": "#A78BFA",
+      "id": "moderator",
+      "name": "Moderator",
+      "color": "#0EA5E9",
       "hoist": true,
       "mentionable": false,
-      "position": 30,
-      "permissions": [
-        "VIEW_CHANNEL",
-        "SEND_MESSAGES",
-        "SEND_MESSAGES_IN_THREADS",
-        "CREATE_PUBLIC_THREADS",
-        "ADD_REACTIONS",
-        "USE_APPLICATION_COMMANDS"
-      ],
-      "scope": "Early web UI and SaaS beta cohort; posts sanitized feedback in #beta-feedback"
+      "position": 7,
+      "permissions": [],
+      "scope": "Community moderation and thread hygiene"
     },
     {
-      "id": "self_hoster",
-      "name": "Self-Hoster",
+      "id": "ai_ops_automation",
+      "name": "AI Ops / Automation",
+      "color": "#818CF8",
+      "hoist": false,
+      "mentionable": false,
+      "position": 6,
+      "permissions": [],
+      "scope": "Hybrid routing, agent workflows, and automation discussion"
+    },
+    {
+      "id": "releases_product",
+      "name": "Releases / Product",
+      "color": "#A78BFA",
+      "hoist": false,
+      "mentionable": false,
+      "position": 5,
+      "permissions": [],
+      "scope": "Product roadmap, changelog, and release opt-in"
+    },
+    {
+      "id": "contributor_dev",
+      "name": "Contributor / Dev",
       "color": "#34D399",
       "hoist": false,
       "mentionable": false,
-      "position": 20,
-      "permissions": [
-        "VIEW_CHANNEL",
-        "SEND_MESSAGES",
-        "SEND_MESSAGES_IN_THREADS",
-        "CREATE_PUBLIC_THREADS",
-        "ADD_REACTIONS"
-      ],
-      "scope": "Unraid, Docker Compose, PostgreSQL 18 + pgvector, Redis ACL, and secrets hygiene support"
+      "position": 4,
+      "permissions": [],
+      "scope": "Contributors working on code, tests, docs, and CI"
     },
     {
-      "id": "ats_resume_reviewer",
-      "name": "ATS & Resume Reviewer",
+      "id": "lab_ops_telemetry",
+      "name": "Lab / Ops / Telemetry",
       "color": "#FBBF24",
       "hoist": false,
-      "mentionable": true,
-      "position": 15,
-      "permissions": [
-        "VIEW_CHANNEL",
-        "SEND_MESSAGES",
-        "SEND_MESSAGES_IN_THREADS",
-        "ADD_REACTIONS"
-      ],
-      "scope": "Peer feedback on anonymized resumes and ATS targeting (strictly no PII)"
+      "mentionable": false,
+      "position": 3,
+      "permissions": [],
+      "scope": "Self-hosting, Docker Compose, observability, and telemetry"
     },
     {
-      "id": "job_seeker",
-      "name": "Job Seeker",
+      "id": "member_hq_lounge",
+      "name": "Member / HQ Lounge",
       "color": "#94A3B8",
       "hoist": false,
       "mentionable": false,
-      "position": 10,
+      "position": 2,
       "default_on_verify": true,
-      "permissions": [
-        "VIEW_CHANNEL",
-        "SEND_MESSAGES",
-        "SEND_MESSAGES_IN_THREADS",
-        "CREATE_PUBLIC_THREADS",
-        "ADD_REACTIONS",
-        "READ_MESSAGE_HISTORY"
-      ],
-      "scope": "Default verified community role for forums, announcements, and sanitized Q&A"
+      "permissions": [],
+      "scope": "Verified community member role"
+    },
+    {
+      "id": "bots_integrations",
+      "name": "Bots / Integrations",
+      "color": "#64748B",
+      "hoist": false,
+      "mentionable": false,
+      "position": 1,
+      "permissions": [],
+      "scope": "Non-privileged bot and webhook integrations"
     }
   ]
 }

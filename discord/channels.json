@@ -1,119 +1,185 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "server_name": "Career-Tally-HQ",
   "human_submit_required": true,
   "categories": [
     {
-      "id": "welcome_and_rules",
-      "name": "Welcome & Rules",
+      "id": "start_here",
+      "name": "📌 START HERE",
       "position": 1,
       "channels": [
         {
-          "name": "welcome",
+          "name": "welcome-and-rules",
           "type": "text",
           "read_only": true,
-          "topic": "Start here: Career-Tally-HQ overview, role selection, and links to docs/manuals."
-        },
-        {
-          "name": "rules-and-gr04",
-          "type": "text",
-          "read_only": true,
-          "topic": "Zero-leak rules, no-PII policy, No Source No Print, and GR-04 (human_submit_required: true)."
+          "topic": "Start here: server overview, zero-PII rules, and GR-04 (human_submit_required: true)."
         },
         {
           "name": "announcements",
-          "type": "announcement",
+          "type": "text",
           "read_only": true,
-          "topic": "Project announcements, beta cohort updates, and roadmap milestones."
+          "topic": "Project announcements, beta updates, and milestones."
         },
         {
-          "name": "releases",
-          "type": "announcement",
+          "name": "website-and-roadmap",
+          "type": "text",
           "read_only": true,
-          "topic": "Tagged releases, changelog highlights, and migration notes."
+          "topic": "Official website, documentation links, and roadmap summary."
+        },
+        {
+          "name": "github-feed",
+          "type": "text",
+          "read_only": true,
+          "topic": "Automated GitHub repository activity feed (redacted webhook)."
+        },
+        {
+          "name": "releases-and-roadmap",
+          "type": "forum",
+          "read_only": false,
+          "topic": "Release notes, changelog threads, and roadmap discussions."
+        },
+        {
+          "name": "bot-trap",
+          "type": "text",
+          "read_only": false,
+          "topic": "Automated anti-spam honeypot channel."
         }
       ]
     },
     {
-      "id": "community_forums",
-      "name": "Community Forums",
+      "id": "community",
+      "name": "💬 COMMUNITY",
       "position": 2,
       "channels": [
         {
-          "name": "resume-tear-downs",
-          "type": "forum",
-          "read_only": false,
-          "topic": "Sanitized resume critiques ONLY. Strip names, emails, phones, addresses, and private URLs.",
-          "tags": ["sanitized", "onyx-pdf", "layout", "metrics", "entry-level", "senior-pm", "engineering"]
-        },
-        {
-          "name": "ats-and-targeting",
-          "type": "forum",
-          "read_only": false,
-          "topic": "Role targeting, keyword alignment, search preferences, and ATS parsing tips.",
-          "tags": ["workday", "greenhouse", "lever", "ashby", "search-prefs", "watchlist"]
-        },
-        {
-          "name": "interview-prep",
-          "type": "forum",
-          "read_only": false,
-          "topic": "STAR stories, evidence-backed talking points, system design, and debrief patterns.",
-          "tags": ["star-story", "behavioral", "technical", "executive", "debrief"]
-        },
-        {
-          "name": "self-host-troubleshooting",
-          "type": "forum",
-          "read_only": false,
-          "topic": "Docker Compose, Unraid, PostgreSQL 18 + pgvector, Redis ACL, Node-RED, and secrets hygiene.",
-          "tags": ["docker", "unraid", "postgres-18", "pgvector", "redis", "nodered", "mcp", "solved"]
-        }
-      ]
-    },
-    {
-      "id": "product_and_telemetry",
-      "name": "Product & Telemetry",
-      "position": 3,
-      "channels": [
-        {
-          "name": "beta-feedback",
+          "name": "general",
           "type": "text",
           "read_only": false,
-          "allowed_write_roles": ["core_maintainer", "operator", "beta_tester"],
-          "topic": "Sanitized UX bugs, accessibility reports, and workflow friction from beta cohorts."
+          "topic": "General community chat (zero PII, zero secrets)."
+        },
+        {
+          "name": "workflows-and-resumes",
+          "type": "text",
+          "read_only": false,
+          "topic": "Sanitized resume and application workflow discussion ONLY."
         },
         {
           "name": "feature-requests",
-          "type": "text",
+          "type": "forum",
           "read_only": false,
-          "topic": "Structured enhancement ideas aligned with GR-04 and No Source, No Print."
+          "topic": "Structured feature requests aligned with GR-04 and No Source, No Print."
         },
         {
-          "name": "sync-status-digests",
+          "name": "show-and-tell",
           "type": "text",
-          "read_only": true,
-          "bot_writers": ["hermes_agent"],
-          "topic": "Read-only redacted health and count digests from /v1/system/sync-status. Zero raw secrets."
+          "read_only": false,
+          "topic": "Share sanitized setups, templates, and improvements."
+        },
+        {
+          "name": "worklogs-and-showcase",
+          "type": "forum",
+          "read_only": false,
+          "topic": "Sanitized build logs and project showcase threads."
         }
       ]
     },
     {
-      "id": "agent_ops",
-      "name": "Agent Ops",
-      "position": 4,
-      "restricted": true,
-      "allowed_roles": ["core_maintainer", "operator", "hermes_agent"],
+      "id": "docker_self_hosting",
+      "name": "🐳 DOCKER & SELF-HOSTING",
+      "position": 3,
       "channels": [
         {
-          "name": "hermes-commands",
-          "type": "text",
+          "name": "docker-support",
+          "type": "forum",
           "read_only": false,
-          "topic": "Allowlisted Hermes slash commands (/sync-status, /queue-digest, /packet-draft, /doc-lookup)."
+          "topic": "Docker Compose, Unraid, PostgreSQL 18 + pgvector, and Redis ACL troubleshooting."
         },
         {
-          "name": "queue-approvals",
+          "name": "docker-quickstart",
+          "type": "text",
+          "read_only": true,
+          "topic": "Quickstart reference for self-hosted deployments."
+        },
+        {
+          "name": "telemetry-and-metrics",
+          "type": "forum",
+          "read_only": false,
+          "topic": "Sanitized observability, health, and telemetry discussions."
+        }
+      ]
+    },
+    {
+      "id": "ai_routing_models",
+      "name": "🧠 AI ROUTING & MODELS",
+      "position": 4,
+      "channels": [
+        {
+          "name": "ai-config-guides",
+          "type": "text",
+          "read_only": true,
+          "topic": "Model-agnostic routing and configuration guides (zero keys/secrets)."
+        },
+        {
+          "name": "local-ai-support",
+          "type": "forum",
+          "read_only": false,
+          "topic": "Local inference engines, VRAM tuning, and zero-cloud privacy routing."
+        },
+        {
+          "name": "cloud-ai-support",
+          "type": "forum",
+          "read_only": false,
+          "topic": "Non-PII cloud fallback providers and rate-limit management."
+        },
+        {
+          "name": "agents-and-prompts",
           "type": "text",
           "read_only": false,
-          "topic": "Explicit GR-04 human-in-the-loop approval gate (human_submit_required: true). Never auto-submits."
+          "topic": "Agent workflows, MCP servers, and prompt patterns."
+        }
+      ]
+    },
+    {
+      "id": "website_web_ui",
+      "name": "🌐 WEBSITE & WEB UI (coming soon)",
+      "position": 5,
+      "channels": [
+        {
+          "name": "web-ui-and-website",
+          "type": "text",
+          "read_only": false,
+          "topic": "Web UI design, accessibility, and upcoming site updates."
+        }
+      ]
+    },
+    {
+      "id": "staff_ops",
+      "name": "🔒 STAFF / OPS",
+      "position": 6,
+      "restricted": true,
+      "allowed_roles": [
+        "founder_maintainer",
+        "career_tally_hermes",
+        "moderator"
+      ],
+      "channels": [
+        {
+          "name": "mod-logs",
+          "type": "text",
+          "read_only": true,
+          "topic": "Moderation and AutoMod audit logs."
+        },
+        {
+          "name": "dev-scratchpad",
+          "type": "text",
+          "read_only": false,
+          "topic": "Internal maintainer engineering notes (zero secrets/PII)."
+        },
+        {
+          "name": "hermes-work-log",
+          "type": "text",
+          "read_only": false,
+          "topic": "Sanitized Hermes agent activity and work log digests."
         }
       ]
     }
