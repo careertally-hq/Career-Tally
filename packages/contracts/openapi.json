@@ -1,0 +1,196 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Career Tally API",
+    "version": "0.9.0",
+    "description": "Fail-closed Bearer-authenticated Career Tally API with PostgreSQL 18 RLS and GR-04 human_submit_required=true enforcement."
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "operationId": "getHealthz",
+        "responses": {
+          "200": {
+            "description": "Service healthy",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/system/sync-status": {
+      "get": {
+        "operationId": "getSyncStatus",
+        "responses": {
+          "200": {
+            "description": "Live AI & Docker telemetry",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SyncStatusResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/queue/{item_id}/transition": {
+      "post": {
+        "operationId": "transitionQueueItem",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/QueueTransitionRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Queue transition applied",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/QueueTransitionResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/artifacts/draft": {
+      "post": {
+        "operationId": "createArtifactDraft",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ArtifactDraftRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Draft created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ArtifactDraftResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/search-preferences": {
+      "get": {
+        "operationId": "getSearchPreferences",
+        "responses": {
+          "200": {
+            "description": "Tenant search preferences",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SearchPreferencesResponse" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HealthResponse": {
+        "type": "object",
+        "required": ["status", "service", "human_submit_required"],
+        "properties": {
+          "status": { "type": "string" },
+          "service": { "type": "string" },
+          "human_submit_required": { "type": "boolean" },
+          "migration_target": { "type": "string" },
+          "sync_endpoint": { "type": "string" },
+          "timestamp": { "type": "string" }
+        }
+      },
+      "SyncCounts": {
+        "type": "object",
+        "required": ["applications", "career_artifact", "opportunity_queue", "search_profile", "search_watchlist"],
+        "properties": {
+          "applications": { "type": "integer" },
+          "career_artifact": { "type": "integer" },
+          "opportunity_queue": { "type": "integer" },
+          "legacy_queue": { "type": "integer" },
+          "synthetic_artifacts": { "type": "integer" },
+          "search_profile": { "type": "integer" },
+          "search_watchlist": { "type": "integer" }
+        }
+      },
+      "HermesSyncInfo": {
+        "type": "object",
+        "properties": {
+          "last_search_runner_at": { "type": "string", "nullable": true },
+          "last_apply_runner_at": { "type": "string", "nullable": true },
+          "cron_source": { "type": "string" }
+        }
+      },
+      "SyncStatusResponse": {
+        "type": "object",
+        "required": ["status", "service", "human_submit_required"],
+        "properties": {
+          "status": { "type": "string" },
+          "service": { "type": "string" },
+          "human_submit_required": { "type": "boolean" },
+          "hermes": { "$ref": "#/components/schemas/HermesSyncInfo" },
+          "timestamp": { "type": "string" }
+        }
+      },
+      "QueueTransitionRequest": {
+        "type": "object",
+        "required": ["to_state", "actor"],
+        "properties": {
+          "to_state": { "type": "string" },
+          "actor": { "type": "string" },
+          "note": { "type": "string", "nullable": true },
+          "expected_revision": { "type": "integer" },
+          "human_confirmed": { "type": "boolean" },
+          "human_submit_required": { "type": "boolean" }
+        }
+      },
+      "QueueTransitionResponse": {
+        "type": "object",
+        "required": ["human_submit_required"],
+        "properties": {
+          "source": { "type": "string" },
+          "human_submit_required": { "type": "boolean" }
+        }
+      },
+      "ArtifactDraftRequest": {
+        "type": "object",
+        "required": ["content"],
+        "properties": {
+          "artifact_type": { "type": "string" },
+          "template_id": { "type": "string" },
+          "generic_purpose": { "type": "string" },
+          "object_locator": { "type": "string" },
+          "content": { "type": "string" },
+          "human_submit_required": { "type": "boolean" }
+        }
+      },
+      "ArtifactDraftResponse": {
+        "type": "object",
+        "required": ["human_submit_required"],
+        "properties": {
+          "artifact_id": { "type": "string" },
+          "human_submit_required": { "type": "boolean" }
+        }
+      },
+      "SearchPreferencesResponse": {
+        "type": "object",
+        "required": ["human_submit_required"],
+        "properties": {
+          "human_submit_required": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}
