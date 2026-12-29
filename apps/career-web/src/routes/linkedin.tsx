@@ -64,6 +64,7 @@ function LinkedInBuilder() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const LinkedIn = useCareer((s) => s.LinkedIn);
+  const setCurrent = useCareer((s) => s.setLinkedInCurrent);
   const setDraft = useCareer((s) => s.setLinkedInDraft);
   const sync = useCareer((s) => s.syncLinkedIn);
   const tab = TABS.find((t) => t === search.tab) ?? "headline";
@@ -95,7 +96,13 @@ function LinkedInBuilder() {
                     <Pill>On profile</Pill>
                   </header>
                   <div className="space-y-4 p-4">
-                    <p className="min-h-40 whitespace-pre-line rounded-md border bg-muted/40 p-3 text-sm leading-relaxed text-muted-foreground">{section.current}</p>
+                    <Textarea
+                      aria-label={`${section.label} current`}
+                      value={section.current}
+                      onChange={(e) => setCurrent(t, e.target.value)}
+                      className="min-h-40 text-sm leading-relaxed"
+                      rows={t === "headline" ? 4 : 12}
+                    />
                     <CharBar count={section.current.length} limit={section.limit} />
                     <Coverage text={section.current} keywords={section.keywords} />
                   </div>

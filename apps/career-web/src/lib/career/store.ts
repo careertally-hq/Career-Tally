@@ -76,6 +76,7 @@ type State = {
   savePrompt: (id: string, body: string) => void;
   toggleMilestone: (studyId: string, index: number) => void;
   cycleRoadmap: (id: string) => void;
+  setLinkedInCurrent: (key: LinkedInKey, current: string) => void;
   setLinkedInDraft: (key: LinkedInKey, draft: string) => void;
   syncLinkedIn: (key: LinkedInKey) => void;
 };
@@ -335,6 +336,9 @@ export const useCareer = create<State>()((set, get) => ({
         return { ...r, status: next ?? "Planned" };
       }),
     })),
+
+  setLinkedInCurrent: (key, current) =>
+    set((s) => ({ LinkedIn: { ...s.LinkedIn, [key]: { ...s.LinkedIn[key], current } } })),
 
   setLinkedInDraft: (key, draft) =>
     set((s) => ({ LinkedIn: { ...s.LinkedIn, [key]: { ...s.LinkedIn[key], draft } } })),
