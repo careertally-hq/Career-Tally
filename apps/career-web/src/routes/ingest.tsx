@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { api } from "@/lib/api";
 import { pageHead } from "@/lib/career/head";
 import { analyzeJD, type RequirementStatus } from "@/lib/career/logic";
 import { useCareer } from "@/lib/career/store";
@@ -46,6 +47,50 @@ function Ingest() {
   const [location, setLocation] = useState("");
   const [travel, setTravel] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [extracting, setExtracting] = useState(false);
+  const [previewNotice, setPreviewNotice] = useState<string | null>(null);
+  const [jdExpanded, setJdExpanded] = useState(false);
+
+  const previewFromUrl = async () => {
+    if (!url.trim() && !jd.trim()) {
+      setError("Paste a Job URL or Job Description first.");
+      return;
+    }
+    setError(null);
+    setPreviewNotice(null);
+    setExtracting(true);
+    try {
+      const res = await api.previewJobUrl({ url: url.trim() || undefined, jd_text: jd.trim() || undefined });
+      if (res.status === "blocked" || res.status === "expired") {
+        setJdExpanded(true);
+        setPreviewNotice(
+          res.message ||
+            (res.status === "expired"
+              ? "This posting appears closed or expired. Paste a fallback JD if you have one."
+              : "Posting is gated by CAPTCHA or 2FA. Refresh manually or paste JD text."),
+        );
+        toast.warning(res.status === "expired" ? "Posting closed or expired" : "Manual session refresh required");
+        return;
+      }
+      const ex = res.extracted;
+      if (ex) {
+        if (ex.company) setCompany(ex.company);
+        if (ex.role_title) setRole(ex.role_title);
+        if (ex.location) setLocation(ex.location);
+        if (ex.work_mode) setMode(ex.work_mode);
+        if (ex.salary_min) setSalaryMin(String(ex.salary_min));
+        if (ex.salary_max) setSalaryMax(String(ex.salary_max));
+        if (Number.isFinite(ex.travel_pct)) setTravel(String(ex.travel_pct));
+        if (ex.jd_text && !jd.trim()) setJd(ex.jd_text);
+        if (res.normalized_url) setUrl(res.normalized_url);
+        toast.success("Job metadata extracted", { description: `Source: ${res.source ?? "preview-url"}` });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to extract job metadata.");
+    } finally {
+      setExtracting(false);
+    }
+  };
 
   const alignment = useMemo(() => analyzeJD(jd, skills, atoms), [jd, skills, atoms]);
   const counts = {
@@ -110,18 +155,37 @@ function Ingest() {
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="url">Job URL</Label>
-              <Input id="url" type="url" placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} className="font-mono text-xs" />
+              <div className="flex gap-2">
+                <Input id="url" type="url" placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} className="font-mono text-xs" />
+                <Button type="button" variant="outline" size="sm" onClick={() => void previewFromUrl()} disabled={extracting} className="shrink-0">
+                  {extracting ? "Extracting..." : "Auto-extract"}
+                </Button>
+              </div>
+              {previewNotice ? (
+                <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning-foreground">{previewNotice}</p>
+              ) : null}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="jd">Job Description</Label>
-              <Textarea
-                id="jd"
-                placeholder="Paste the full job description here…"
-                value={jd}
-                onChange={(e) => setJd(e.target.value)}
-                className="min-h-64 text-sm leading-relaxed"
-              />
-              <p className="font-mono text-[11px] text-muted-foreground">{jd.length.toLocaleString("en-US")} chars</p>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="jd">Job Description (Fallback)</Label>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setJdExpanded((v) => !v)} className="h-7 px-2 text-xs">
+                  {jdExpanded ? "Collapse" : "Expand fallback JD"}
+                </Button>
+              </div>
+              {jdExpanded || jd.length > 0 ? (
+                <>
+                  <Textarea
+                    id="jd"
+                    placeholder="Paste the full job description here if URL auto-extract is blocked or expired…"
+                    value={jd}
+                    onChange={(e) => setJd(e.target.value)}
+                    className="min-h-64 text-sm leading-relaxed"
+                  />
+                  <p className="font-mono text-[11px] text-muted-foreground">{jd.length.toLocaleString("en-US")} chars</p>
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground">Optional fallback — auto-expands if the URL is blocked or expired.</p>
+              )}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">

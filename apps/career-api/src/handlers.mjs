@@ -17,6 +17,7 @@ import {
   validateSearchProfile
 } from './contracts.mjs';
 import { checkPostgresHealth, withTenantTransaction } from './db.mjs';
+import { previewJobPosting } from './job-preview.mjs';
 import { checkRedisHealth } from './redis.mjs';
 import { deriveCompanyName, normalizeJobUrl, parseImportInput } from './url-import.mjs';
 
@@ -702,6 +703,7 @@ export function createCareerApiRouter({
   litellmBaseUrl = process.env.LITELLM_BASE_URL || '',
   litellmApiKey = process.env.LITELLM_API_KEY || '',
   noderedBaseUrl = process.env.NODERED_BASE_URL || '',
+  obscuraBaseUrl = process.env.OBSCURA_BASE_URL || '',
   fetchImpl = globalThis.fetch
 }) {
   return Object.freeze({
@@ -1711,6 +1713,31 @@ export function createCareerApiRouter({
                 human_submit_required: HUMAN_SUBMIT_REQUIRED
               }
             };
+          });
+        }
+
+        // POST /v1/jobs/preview-url (read-only Obscura + ct-private metadata extraction; GR-04 intact)
+        if (method === 'POST' && path === '/v1/jobs/preview-url') {
+          if (!isPlainObject(body)) {
+            return fail(400, 'INVALID_BODY');
+          }
+          const url = typeof body.url === 'string' ? body.url.trim() : '';
+          const jdText = typeof body.jd_text === 'string' ? body.jd_text.trim() : '';
+          if (!url && !jdText) {
+            return fail(400, 'INPUT_REQUIRED', {
+              message: 'Provide either url or jd_text to preview job metadata.'
+            });
+          }
+          if (jdText.length > 50_000) {
+            return fail(400, 'JD_TOO_LARGE');
+          }
+          return await previewJobPosting({
+            url,
+            jdText,
+            obscuraBaseUrl,
+            litellmBaseUrl,
+            litellmApiKey,
+            fetchImpl
           });
         }
 

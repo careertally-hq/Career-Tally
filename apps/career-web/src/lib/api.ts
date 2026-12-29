@@ -66,9 +66,32 @@ export type SyncStatusResponse = {
   timestamp?: string;
 };
 
+export type JobPreviewResponse = {
+  ok: boolean;
+  status: "extracted" | "blocked" | "expired";
+  source?: string;
+  reason?: string;
+  blocked_signal?: string | null;
+  normalized_url?: string | null;
+  message?: string;
+  human_submit_required: boolean;
+  extracted?: {
+    company: string;
+    role_title: string;
+    location: string;
+    work_mode: "Remote" | "Hybrid" | "Onsite";
+    salary_min: number | null;
+    salary_max: number | null;
+    travel_pct: number;
+    jd_text: string;
+  };
+};
+
 export const api = {
   health: () => apiFetch<HealthResponse>("/healthz"),
   syncStatus: () => apiFetch<SyncStatusResponse>("/v1/system/sync-status"),
+  previewJobUrl: (payload: { url?: string; jd_text?: string }) =>
+    apiFetch<JobPreviewResponse>("/v1/jobs/preview-url", { method: "POST", body: JSON.stringify(payload) }),
   listQueue: (params?: { state?: string; limit?: number }) => {
     const qs = new URLSearchParams();
     if (params?.state) qs.set("state", params.state);

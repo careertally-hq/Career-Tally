@@ -22,7 +22,8 @@ async function main() {
     redisRequired: config.redisRequired,
     litellmBaseUrl: config.litellmBaseUrl,
     litellmApiKey: config.litellmApiKey,
-    noderedBaseUrl: config.noderedBaseUrl
+    noderedBaseUrl: config.noderedBaseUrl,
+    obscuraBaseUrl: config.obscuraBaseUrl
   });
 
   const server = createCareerApiServer(router, {
