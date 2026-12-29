@@ -26,6 +26,8 @@
 
 ## 2. Search Preferences (`migrations/0008_search_preferences.sql`)
 
+> **Schema Freeze Note (2026-12-28):** Core CKD tables (`claim`, `experience`, `job_posting`) live in `public`; no separate `ckd` schema is created by migrations `0001`–`0008` (`ckd` schema intentionally retired). Active queue rows reside in `public.career_tally_queue` (`51` live rows, RLS forced); `ops.opportunity_queue` (`0` rows, RLS forced) is kept read-frozen until post-beta cleanup (`2027-01-12`).
+
 Backends: `app.search_profile` (with `CHECK (human_submit_required = TRUE)`) and `app.search_watchlist` (`UNIQUE (tenant_id, company_key)`). Both enforce `ENABLE` + `FORCE ROW LEVEL SECURITY`.
 
 | Method | Path | Purpose | Status Codes |
