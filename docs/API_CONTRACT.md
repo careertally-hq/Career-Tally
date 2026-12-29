@@ -47,6 +47,19 @@ Backends: `app.search_profile` (with `CHECK (human_submit_required = TRUE)`) and
 
 ---
 
+## 2a. Queue Transition Guards (`POST /v1/queue/:id/transition`)
+
+Backwards-compatible with Node-RED (`{ to_state, actor, note, human_confirmed }`). Also accepts optional circuit-breaker fields (`CT-04`):
+- `human_submit_required: false` or `auto_submit: true` → HTTP `422` (`GR04_VIOLATION`, `human_submit_required: true`).
+- `loop_count` (integer `0..3`) outside bounds → HTTP `422` (`LOOP_CAP_EXCEEDED`).
+- `evidence_atom_ids` empty → HTTP `422` (`PROVENANCE_REQUIRED`).
+- `evidence_atom_ids` containing IDs absent from `verified_atom_ids` → HTTP `422` (`UNVERIFIED_EVIDENCE_ATOM`).
+- `to_state: "submitted"` without `human_confirmed: true` → HTTP `403` (`HUMAN_CONFIRMATION_REQUIRED`).
+
+LLM Stage A/B/C JSON validation is provided by `apps/career-api/src/llm_response_guard.py` (`STAGE_REQUIRED_FIELDS`, fence stripping, capped exponential retries failing closed to `needs_review`).
+
+---
+
 ## 3. Sandbox & Security Routes (Public Beta / Marketing Site)
 
 > Note: `/demo` and `/security` are public marketing/beta-site routes served separately from the Bearer-gated `career-web` operator SPA (`apps/career-web/src/App.jsx`).
