@@ -1511,6 +1511,39 @@ export function createCareerApiRouter({
             return fail(400, 'INVALID_NOTE');
           }
 
+          // CT-04 / GR-04: Explicit opt-in circuit-breaker guards (backwards-compatible with NodeRed).
+          if (body.human_submit_required === false || body.auto_submit === true) {
+            return fail(422, 'GR04_VIOLATION', {
+              message: 'GR-04 prohibits unattended auto-submit or setting human_submit_required to false.'
+            });
+          }
+          if (body.loop_count !== undefined) {
+            if (!Number.isInteger(body.loop_count) || body.loop_count < 0 || body.loop_count > 3) {
+              return fail(422, 'LOOP_CAP_EXCEEDED', {
+                message: 'Resume refinement loop_count must be an integer between 0 and 3.'
+              });
+            }
+          }
+          if (body.evidence_atom_ids !== undefined) {
+            const cited = Array.isArray(body.evidence_atom_ids)
+              ? body.evidence_atom_ids.map((a) => String(a ?? '').trim()).filter(Boolean)
+              : [];
+            if (cited.length === 0) {
+              return fail(422, 'PROVENANCE_REQUIRED', {
+                message: 'No Source, No Print: evidence_atom_ids must contain at least one verified atom ID.'
+              });
+            }
+            if (Array.isArray(body.verified_atom_ids)) {
+              const verifiedSet = new Set(body.verified_atom_ids.map((a) => String(a ?? '').trim()).filter(Boolean));
+              const unknown = cited.filter((a) => !verifiedSet.has(a));
+              if (unknown.length > 0) {
+                return fail(422, 'UNVERIFIED_EVIDENCE_ATOM', {
+                  message: `Evidence atom(s) not verified in tenant vault: ${unknown.join(', ')}.`
+                });
+              }
+            }
+          }
+
           // GR-04: Never allow unattended auto-apply / submission without explicit human confirmation.
           if (toState === 'submitted' && !humanConfirmed) {
             return fail(403, 'HUMAN_CONFIRMATION_REQUIRED', {
