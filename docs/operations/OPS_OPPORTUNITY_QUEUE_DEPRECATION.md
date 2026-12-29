@@ -10,9 +10,15 @@
 - **PorterDojo scripts:**
   - `/mnt/user/AI/Scripts`: `0` references
   - `/mnt/user/AI/Config/hermes/scripts`: `0` references
-  - `/mnt/user/appdata/nodered/flows.json`: **`1` reference** (line `376`, `"func"`)
+  - `/mnt/user/appdata/nodered/flows.json`: **`0` SQL references** (line `376` is a harmless JS fallback literal `source: data.source || 'opportunity_queue'`, no DB access)
 - **Repository (`C:\Tools\Career-Tally`):**
   - `apps/career-api/src/handlers.mjs`: **`14` references** (lines `492, 496, 538, 545, 574, 873, 1031, 1349, 1358, 1414, 1445, 1524, 1601, 1666`).
+
+### Why References Were NOT Blindly Replaced (Schema / FK Compatibility)
+`ops.opportunity_queue` and `public.career_tally_queue` have **different schemas and foreign keys**:
+- `ops.opportunity_queue` carries `company_name`, `role_title`, `audit_summary`, `prepped_at`, `submitted_at`, and is joined by `ops.packet_dispatch` (`handlers.mjs:1666`).
+- `public.career_tally_queue` stores normalized FKs to `job_posting` (`employer_name`, `advertised_title`) without `audit_summary` / `prepped_at` / `submitted_at`.
+- Replacing table names directly would break `POST /v1/queue/import`, `GET /v1/dispatches`, and existing RLS unit tests. Keep `ops.opportunity_queue` read-frozen in Postgres until either (a) rows are backfilled into `ops.opportunity_queue` as the unified v2 queue or (b) `handlers.mjs` is refactored with an explicit schema adapter + FK migration.
 
 ## 2. Rollback-Safe Archival SQL (Draft — Do NOT Execute Yet)
 Execute only after: (a) all `14` `handlers.mjs` + `1` Node-RED references are migrated cleanly, (b) a verified `pg_dump` backup is taken, and (c) explicit operator approval.
