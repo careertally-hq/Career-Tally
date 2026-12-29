@@ -1,0 +1,38 @@
+name: Python Circuit Guard
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  circuit-guard:
+    name: Resume Circuit Breaker & Secret Guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install pytest
+        run: python -m pip install --upgrade pytest
+
+      - name: Run resume circuit breaker tests
+        run: python -m pytest -q apps/career-api/tests/test_resume_circuit_breaker.py
+
+      - name: Run secret guard
+        run: python scripts/secret_guard.py .
