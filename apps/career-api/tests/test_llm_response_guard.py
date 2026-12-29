@@ -12,7 +12,9 @@ if str(SRC_DIR) not in sys.path:
 
 from llm_response_guard import (  # noqa: E402
     LLMGuardError,
+    STAGE_REQUIRED_FIELDS,
     call_with_retry_budget,
+    guard_stage_output,
     parse_validated_json,
     strip_code_fences,
 )
@@ -79,3 +81,29 @@ def test_call_with_retry_budget_fails_closed_to_needs_review() -> None:
     assert res.fallback_state == "needs_review"
     assert res.human_submit_required is True
     assert sleeps == [0.2, 0.4]
+
+
+def test_guard_stage_output_enforces_stage_contracts() -> None:
+    assert set(STAGE_REQUIRED_FIELDS) == {"A", "B", "C"}
+    ok = guard_stage_output(
+        "B",
+        lambda: '```json\n{"bullets": ["Shipped API"], "evidence_atom_ids": ["atom:1"]}\n```',
+        max_retries=1,
+        sleep_fn=lambda _: None,
+    )
+    assert ok.ok is True
+    assert ok.data == {"bullets": ["Shipped API"], "evidence_atom_ids": ["atom:1"]}
+
+    bad = guard_stage_output(
+        "C",
+        lambda: '{"verdict": "pass"}',
+        max_retries=1,
+        base_delay_s=0.0,
+    )
+    assert bad.ok is False
+    assert bad.error_code == "MISSING_REQUIRED_FIELDS"
+    assert bad.fallback_state == "needs_review"
+    assert bad.human_submit_required is True
+
+    with pytest.raises(ValueError):
+        guard_stage_output("Z", lambda: "{}")

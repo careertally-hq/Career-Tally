@@ -16,6 +16,13 @@ from typing import Any, Callable, Iterable
 
 _FENCE_RE = re.compile(r"^\s*```(?:json)?\s*\r?\n?(.*?)\r?\n?```\s*$", re.DOTALL | re.IGNORECASE)
 
+# Canonical Stage A/B/C required JSON fields for CT-03 callers.
+STAGE_REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
+    "A": ("role_summary", "requirements", "fit_signals"),
+    "B": ("bullets", "evidence_atom_ids"),
+    "C": ("verdict", "issues", "human_submit_required"),
+}
+
 
 class LLMGuardError(Exception):
     """Raised when an LLM response fails deterministic validation."""
@@ -104,4 +111,25 @@ def call_with_retry_budget(
         error_message=last_msg,
         fallback_state="needs_review",
         human_submit_required=True,
+    )
+
+
+def guard_stage_output(
+    stage: str,
+    call_fn: Callable[[], str | None],
+    *,
+    max_retries: int = 2,
+    base_delay_s: float = 0.25,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> LLMGuardResult:
+    """Validate an untrusted Stage A/B/C LLM response with fail-closed `needs_review` fallback."""
+    key = stage.strip().upper()
+    if key not in STAGE_REQUIRED_FIELDS:
+        raise ValueError(f"Unsupported stage '{stage}'. Expected one of: {', '.join(sorted(STAGE_REQUIRED_FIELDS))}.")
+    return call_with_retry_budget(
+        call_fn,
+        required_fields=STAGE_REQUIRED_FIELDS[key],
+        max_retries=max_retries,
+        base_delay_s=base_delay_s,
+        sleep_fn=sleep_fn,
     )
