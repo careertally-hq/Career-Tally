@@ -36,3 +36,15 @@
 ---
 
 Prev: [Volume 02: Applications & Packets](./02-end-user-applications-and-packets.md) | Next: [Volume 04: AI & Node-RED](./04-unraid-operator-ai-and-nodered.md) | [Docs Hub](../README.md)
+
+
+---
+
+## Live Baseline Addendum (2026-12-30)
+
+- **Core Service Ports (Operator Reference):**
+  - `career-api`: port `3055` (`GR-04` `human_submit_required: true` enforced on all state transitions).
+  - `career-web` (`nginx-unprivileged`): port `3051` (proxies `/healthz`, `/v1/`, `/api/`).
+  - `searxng`: port `8586` (validated JSON search endpoint).
+  - `Obscura v0.3.0` CDP: loopback-only host bind (`127.0.0.1:9222`), internal Docker network reachability with Bearer CDP auth (`OBSCURA_TOKEN_FILE`, `0600` UID/GID `10000:10000`).
+- **SSRF Protection:** `POST /v1/jobs/preview-url` rejects private/loopback/internal targets with `422 SSRF_BLOCKED`.

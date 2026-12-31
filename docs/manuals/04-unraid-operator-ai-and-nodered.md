@@ -29,3 +29,18 @@ Key webhook endpoints:
 ---
 
 Prev: [Volume 03: Deployment](./03-unraid-operator-deployment.md) | Next: [Volume 05: Multi-Tenant RLS](./05-saas-admin-multi-tenant-rls.md) | [Docs Hub](../README.md)
+
+
+---
+
+## Live Baseline Addendum (2026-12-30)
+
+- **LiteLLM Privacy & Callback Hardening:**
+  - `litellm_settings.cache_params.mode: default_off` and `turn_off_message_logging: true`.
+  - `router_settings.fallbacks`: `ct-private: []`, `ct-embed: []`, `ct-rerank: []`.
+  - Zero `ct-*` routes appear in `content_policy_fallbacks`.
+  - `refusal_fallback_callback.py` enforces `model_group` + `ct-` prefix isolation.
+  - `local-magnitude-moe` is permanently sunsetted and must not be re-added.
+- **Hermes Profile Alignment:**
+  - `career-tally` profile: `context_length: 65536`, `compression.threshold: 0.4` (triggers at ~26.2K tokens under `ct-private`'s 32K context window), `auxiliary.{compression,approval}` strictly pinned to local `ct-private` (`LITELLM_KEY_CT_PRIVATE`, zero cloud fallbacks).
+  - Non-CT ops profiles (`default`, `arrodes`, `dev-lead`, `dip-dip`, `family-ops`, `infra-lab`, `pmo-office`, `secops`): `auxiliary.{compression,approval}` use non-thinking `og-ergo` (`LITELLM_KEY_OPS`) to avoid reasoning-token truncation (`finish_reason=length`).

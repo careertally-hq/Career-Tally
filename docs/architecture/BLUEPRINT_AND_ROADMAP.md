@@ -111,3 +111,14 @@ flowchart LR
 - [Manual 01: End-User Quickstart](../manuals/01-end-user-quickstart.md)
 - [Manual 05: Multi-Tenant RLS](../manuals/05-saas-admin-multi-tenant-rls.md)
 - [Manual 06: Billing & Gateways](../manuals/06-saas-admin-billing-and-gateways.md)
+
+
+---
+
+## Live Baseline Addendum (2026-12-30)
+
+- **Evidence Atom Injection Cap:** `K<=4` (local) / `K<=6` (frontier). `12` seeded Evidence Atoms are active in the private Obsidian vault Evidence index (`ckd_evidence_pointers.md` reconciled).
+- **Model & Privacy Governance:**
+  - `local-magnitude-moe` is **permanently sunsetted** (removed from LiteLLM routing, configs, and host tasks).
+  - Career Tally private routes (`ct-private`, `ct-embed`, `ct-rerank`) are locked to `fallbacks: []` with zero cloud fallbacks.
+- **Open/Held Gate:** **PR `#41` (CT-02 reversible archive migration)** remains held for human **GR-04** review.

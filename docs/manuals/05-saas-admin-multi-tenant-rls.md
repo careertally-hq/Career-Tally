@@ -32,3 +32,10 @@ Guidelines:
 ---
 
 Prev: [Volume 04: AI & Node-RED](./04-unraid-operator-ai-and-nodered.md) | Next: [Volume 06: Billing & Gateways](./06-saas-admin-billing-and-gateways.md) | [Docs Hub](../README.md)
+
+
+---
+
+## Live Baseline Addendum (2026-12-30) — LiteLLM `ct-*` Isolation Cross-Link
+
+In addition to PostgreSQL row-level security (`bypassrls = false`), private Career Tally inference is enforced at the LiteLLM proxy layer: `ct-private`, `ct-embed`, and `ct-rerank` are locked to `fallbacks: []` with zero `ct-*` entries in `content_policy_fallbacks`, `cache_params.mode: default_off`, `turn_off_message_logging: true`, and `refusal_fallback_callback.py` prefix guards. See [04-unraid-operator-ai-and-nodered.md](./04-unraid-operator-ai-and-nodered.md) for the full routing contract.
