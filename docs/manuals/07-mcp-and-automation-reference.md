@@ -40,3 +40,17 @@ Remove `--dry-run` once the preview looks clean and `CAREER_API_URL` + `CAREER_A
 ---
 
 Prev: [Volume 06: Billing & Gateways](./06-saas-admin-billing-and-gateways.md) | [Docs Hub](../README.md)
+
+
+---
+
+## Live Baseline Addendum (2026-12-30)
+
+- **Hermes Scheduled Pipelines:**
+  - `8 AM` discovery/audit: `career_tally_search_audit_8am.py`
+  - `2 AM` apply prep (GR-04 gated, zero unattended submit): `career_tally_apply_runner_2am.py`
+  - `hermes-webui` operates read-only for Career Tally observability.
+- **URL Validation (`career_tally_common.py` — `query_searxng()`):**
+  - Strictly validates `urlparse(raw_url)` requires `scheme in ("http", "https")` and non-empty `netloc`; rejects relative redirect paths (e.g., `/go/v1/...`) and hostless malformed URLs (`http:///go/v1/...`).
+  - Logs query errors explicitly instead of silently swallowing exceptions.
+- **Skills Inventory:** `6` symlinked Career Tally skills + `3` curated OMH skills active in the `career-tally` Hermes profile.

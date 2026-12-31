@@ -86,3 +86,13 @@ LLM Stage A/B/C JSON validation is provided by `apps/career-api/src/llm_response
 ---
 
 See also: [Blueprint & Full-Deploy Roadmap](./architecture/BLUEPRINT_AND_ROADMAP.md) | [7-Volume Manual Suite](./README.md)
+
+
+---
+
+## Live Baseline Addendum (2026-12-30) — `Obscura v0.3.0` CDP & SSRF Contract
+
+- **`POST /v1/jobs/preview-url`:**
+  - Enforces SSRF host blocking: private, loopback, link-local, and internal hostnames return **`422 SSRF_BLOCKED`** with `human_submit_required: true`.
+  - When `OBSCURA_TOKEN_FILE` (or `OBSCURA_CDP_TOKEN`) is configured (`feat/obscura-cdp-auth-adapter`, commit `cccb880`), `career-api` authenticates via `Authorization: Bearer <token>` and falls back from HTTP `/fetch` to the read-only CDP WebSocket adapter (`obscura-cdp.mjs`) for `Obscura v0.3.0` compatibility.
+  - Fails closed to caller-supplied `jd_text` if the browser target is unreachable, auth-denied, or gated by CAPTCHA/2FA (never bypasses anti-bot or login walls).
