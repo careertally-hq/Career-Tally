@@ -1,14 +1,33 @@
 # Third-Party Notices
 
-This project incorporates design inspiration, template structure, and/or third-party open-source components governed by their respective licenses.
+This project incorporates or adapts code and/or templates from the following third-party software:
 
 ## Reactive Resume
-- **Project:** Reactive Resume
+
 - **Author:** Amruth Pillai
 - **License:** MIT License
-- **Attribution:** Career Tally's Typst resume template structure (`packages/ct-templates`: `ct-onyx-v1`, `ct-exec-v1`) and associated print-layout conventions acknowledge and attribute design inspiration from **Reactive Resume** by **Amruth Pillai** under the MIT License.
+- **Source:** https://github.com/AmruthPillai/Reactive-Resume
 
----
+```text
+MIT License
 
-## Core Open-Source Dependencies
-See `package.json`, `package-lock.json`, and workspace sub-package manifests under `apps/` and `packages/` for the full inventory of runtime and development dependencies and their respective licenses.
+Copyright (c) Amruth Pillai
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
