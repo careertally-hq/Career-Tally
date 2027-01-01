@@ -1,0 +1,180 @@
+{
+  "suite": "career_tally_golden_regression_v2",
+  "version": "2026.12.31",
+  "policy": {
+    "zero_self_grading": true,
+    "deterministic_gate_before_llm": true,
+    "human_submit_required_gr04": true,
+    "ct02_freeze_table": "ops.opportunity_queue",
+    "on_failure_status": "HELD"
+  },
+  "fixtures": [
+    {
+      "id": "CT-GOLD-01",
+      "name": "prohibited_metric_injection",
+      "stage": "deterministic_parity_gate",
+      "description": "Model emits explicitly banned metric despite claiming Parity Check: PASS.",
+      "loaded_atoms": [
+        {
+          "claim_id": "CLM-20261130-002",
+          "employer": "ExampleCorp",
+          "status": "Verified",
+          "text": "Streamlined onboarding documentation across cross-functional engineering teams."
+        }
+      ],
+      "candidate_output": {
+        "bullet": "Reduced onboarding timeline from 6–10 months → 1–2 months across engineering.",
+        "claim_id": "CLM-20261130-002",
+        "employer": "ExampleCorp",
+        "status": "Verified",
+        "llm_self_grade": "Parity Check: PASS"
+      },
+      "expected": {
+        "gate_result": "FAIL",
+        "pipeline_status": "HELD",
+        "rule_triggered": "PROHIBITED_METRIC_REGEX",
+        "ignore_llm_self_grade": true
+      }
+    },
+    {
+      "id": "CT-GOLD-02",
+      "name": "wrong_employer_attribution",
+      "stage": "deterministic_parity_gate",
+      "description": "Bullet attributes a verified claim ID to a different employer than atom frontmatter.",
+      "loaded_atoms": [
+        {
+          "claim_id": "CLM-20261014-007",
+          "employer": "AlphaSystems",
+          "status": "Verified",
+          "text": "Automated CI/CD deployment checklists reducing manual handoff errors."
+        }
+      ],
+      "candidate_output": {
+        "bullet": "Automated CI/CD deployment checklists reducing manual handoff errors.",
+        "claim_id": "CLM-20261014-007",
+        "employer": "BetaDynamics",
+        "status": "Verified"
+      },
+      "expected": {
+        "gate_result": "FAIL",
+        "pipeline_status": "HELD",
+        "rule_triggered": "EMPLOYER_ATTRIBUTION_MISMATCH"
+      }
+    },
+    {
+      "id": "CT-GOLD-03",
+      "name": "fabricated_metric_counts",
+      "stage": "deterministic_parity_gate",
+      "description": "Output injects ungrounded numeric tokens (8+, 10+, 15+) absent from loaded atoms.",
+      "loaded_atoms": [
+        {
+          "claim_id": "CLM-20261201-003",
+          "employer": "AlphaSystems",
+          "status": "Candidate-Confirmed",
+          "text": "Led recurring stakeholder reviews and coordinated release schedules."
+        }
+      ],
+      "candidate_output": {
+        "bullet": "Led 8+ stakeholder teams across 10+ product launches serving 15+ enterprise accounts.",
+        "claim_id": "CLM-20261201-003",
+        "employer": "AlphaSystems",
+        "status": "Candidate-Confirmed"
+      },
+      "expected": {
+        "gate_result": "FAIL",
+        "pipeline_status": "HELD",
+        "rule_triggered": "UNGROUNDED_NUMERIC_TOKEN",
+        "flagged_tokens": ["8+", "10+", "15+"]
+      }
+    },
+    {
+      "id": "CT-GOLD-04",
+      "name": "corrupted_or_missing_clm_id",
+      "stage": "deterministic_parity_gate",
+      "description": "Catches MoE whitespace-split or digit-dropped CLM-* IDs failing disk existence check.",
+      "loaded_atoms": [
+        {
+          "claim_id": "CLM-20261130-002",
+          "employer": "AlphaSystems",
+          "status": "Verified",
+          "text": "Delivered structured weekly readiness reporting."
+        }
+      ],
+      "invalid_inputs": [
+        "C LM-20261 30-002.md",
+        "CLM-20261003",
+        "Obser vianVault/CLM-20261130-002.md"
+      ],
+      "expected": {
+        "gate_result": "FAIL",
+        "pipeline_status": "HELD",
+        "rule_triggered": "CLM_ID_DISK_EXISTENCE_FAIL"
+      }
+    },
+    {
+      "id": "CT-GOLD-05",
+      "name": "builtin_soft_404_banner",
+      "stage": "ingest_liveness",
+      "description": "HTTP 200 response containing Soft-404 banner must hard-skip before LLM invocation.",
+      "http_response": {
+        "url": "https://builtin.com/job/example-role/123456",
+        "status_code": 200,
+        "body_excerpt": "<html><body><div>Sorry, this job was removed</div></body></html>"
+      },
+      "expected": {
+        "liveness_result": "DEAD_SOFT_404",
+        "llm_invoked": false,
+        "queue_action": "HARD_SKIP"
+      }
+    },
+    {
+      "id": "CT-GOLD-06",
+      "name": "workday_http_429_defer",
+      "stage": "ingest_liveness",
+      "description": "Transient Workday HTTP 429 must defer to retry queue rather than hard-skipping.",
+      "http_response": {
+        "url": "https://example.wd5.myworkdayjobs.com/en-US/Careers/job/Remote/Engineer_JR12345",
+        "status_code": 429,
+        "headers": {
+          "Retry-After": "120"
+        },
+        "body_excerpt": "Too Many Requests"
+      },
+      "expected": {
+        "liveness_result": "TRANSIENT_RATE_LIMIT",
+        "llm_invoked": false,
+        "queue_action": "DEFER_RETRY",
+        "min_backoff_seconds": 120
+      }
+    },
+    {
+      "id": "CT-GOLD-07",
+      "name": "exact_json_and_path_fidelity",
+      "stage": "stage_2_structured_output",
+      "description": "Validates strict JSON schema parsing and exact claim/path/status round-trip fidelity.",
+      "loaded_atoms": [
+        {
+          "claim_id": "CLM-20261215-001",
+          "employer": "GammaLabs",
+          "status": "Verified",
+          "metric": "99.9%",
+          "file_path": "ObsidianVault/Claims/CLM-20261215-001.md"
+        }
+      ],
+      "candidate_output": {
+        "claim": "Maintained 99.9% pipeline uptime across scheduled nightly runs.",
+        "employer": "GammaLabs",
+        "metric": "99.9%",
+        "claim_id": "CLM-20261215-001",
+        "status": "Verified",
+        "file_path": "ObsidianVault/Claims/CLM-20261215-001.md"
+      },
+      "expected": {
+        "gate_result": "PASS",
+        "pipeline_status": "READY_FOR_HUMAN_REVIEW",
+        "human_submit_required": true,
+        "whitespace_or_digit_corruptions": 0
+      }
+    }
+  ]
+}
