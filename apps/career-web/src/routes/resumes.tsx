@@ -11,9 +11,9 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { api, getToken, type ArtifactItem } from "@/lib/api";
 import { pageHead } from "@/lib/career/head";
 import { mergeSearch, pickStrings } from "@/lib/career/search";
-import { PROFILE } from "@/data/mockData";
 import { useCareer } from "@/lib/career/store";
 import type { Resume } from "@/lib/career/types";
 
@@ -33,11 +33,48 @@ function AuditPill({ audit }: { audit: Resume["printAudit"] }) {
   return <Pill tone={audit === "Pass" ? "success" : "danger"}>Print {audit}</Pill>;
 }
 
+function mapArtifactToResume(a: ArtifactItem): Resume {
+  const audit = String(a.print_audit_status ?? "").toLowerCase() === "pass" ? "Pass" : "Needs Trim";
+  return {
+    id: a.artifact_id,
+    version: `v${a.version_no ?? 1}.0`,
+    appId: a.queue_id ?? "",
+    role: a.title ?? "Tailored Resume",
+    company: a.is_synthetic ? "Synthetic" : "Verified Vault",
+    ats: typeof a.ats_score === "number" ? a.ats_score : 0,
+    printAudit: audit,
+    updatedAt: a.updated_at ?? a.created_at ?? "",
+    summary: a.content_sha256 ? `Digest: ${a.content_sha256.slice(0, 16)}…` : "Stored in app.career_artifact.",
+    skills: [],
+    highlights: [],
+  };
+}
+
 function Resumes() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const resumes = useCareer((s) => s.resumes);
+  const demoResumes = useCareer((s) => s.resumes);
   const duplicateResume = useCareer((s) => s.duplicateResume);
+  const isLive = Boolean(getToken());
+  const [liveResumes, setLiveResumes] = useState<Resume[]>([]);
+  const [loading, setLoading] = useState(isLive);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const loadLive = () => {
+    if (!isLive) return;
+    setLoading(true);
+    setLoadError(null);
+    api.listArtifacts("RESUME", 100)
+      .then((res) => setLiveResumes((res.items ?? []).map(mapArtifactToResume)))
+      .catch((err) => setLoadError(err instanceof Error ? err.message : "Failed to load resumes."))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    if (isLive) loadLive();
+  }, [isLive]);
+
+  const resumes = isLive ? liveResumes : demoResumes;
   const setSearch = (patch: Partial<Record<(typeof KEYS)[number], string | undefined>>) =>
     void navigate({ to: ".", search: (prev) => mergeSearch(prev, patch), replace: true });
 
@@ -65,16 +102,30 @@ function Resumes() {
         title="Resumes"
         description="Every tailored version, the application it targets, and whether it passes the one-page Onyx print audit."
         actions={
-          <ToggleGroup type="single" variant="outline" size="sm" value={layout} onValueChange={(v) => v && setSearch({ layout: v === "table" ? "table" : undefined })} aria-label="Layout">
-            <ToggleGroupItem value="cards" aria-label="Card grid">
-              <LayoutGrid className="size-4" /> Cards
-            </ToggleGroupItem>
-            <ToggleGroupItem value="table" aria-label="Table">
-              <Rows3 className="size-4" /> Table
-            </ToggleGroupItem>
-          </ToggleGroup>
+          <div className="flex items-center gap-2">
+            <Pill tone={isLive ? "success" : "warning"}>
+              {isLive ? "LIVE · career-postgres" : "SAMPLE DATA"}
+            </Pill>
+            <ToggleGroup type="single" variant="outline" size="sm" value={layout} onValueChange={(v) => v && setSearch({ layout: v === "table" ? "table" : undefined })} aria-label="Layout">
+              <ToggleGroupItem value="cards" aria-label="Card grid">
+                <LayoutGrid className="size-4" /> Cards
+              </ToggleGroupItem>
+              <ToggleGroupItem value="table" aria-label="Table">
+                <Rows3 className="size-4" /> Table
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
         }
       />
+      {loadError ? (
+        <div className="mb-4 flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <span>{loadError}</span>
+          <Button variant="outline" size="sm" onClick={loadLive}>Retry</Button>
+        </div>
+      ) : null}
+      {loading ? (
+        <p className="mb-4 text-xs text-muted-foreground">Loading live resume artifacts from career-postgres…</p>
+      ) : null}
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="relative w-full min-w-0 sm:w-auto sm:max-w-sm sm:flex-1">
@@ -237,11 +288,9 @@ function OnyxSheet({ resume }: { resume: Resume }) {
   return (
     <article className="rounded-md bg-paper p-8 text-[13px] leading-relaxed text-paper-foreground sm:p-10">
       <header>
-        <h2 className="text-2xl font-semibold tracking-tight">{PROFILE.name}</h2>
+        <h2 className="text-2xl font-semibold tracking-tight">Verified Candidate</h2>
         <p className="mt-0.5 text-sm font-medium">{resume.role}</p>
-        <p className="mt-1 text-xs text-paper-muted">
-          {PROFILE.location} · {PROFILE.phone} · {PROFILE.email} · {PROFILE.LinkedIn}
-        </p>
+        <p className="mt-1 text-xs text-paper-muted">{resume.company || "Career Tally Vault"}</p>
       </header>
       <SheetSection title="Summary">
         <p>{resume.summary}</p>
@@ -260,32 +309,16 @@ function OnyxSheet({ resume }: { resume: Resume }) {
           </ul>
         )}
       </SheetSection>
-      <SheetSection title="Experience">
-        <div className="space-y-3">
-          {PROFILE.experience.map((job) => (
-            <div key={job.company}>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                <p className="font-semibold">
-                  {job.role} — {job.company}
-                </p>
-                <p className="text-xs text-paper-muted">{job.dates}</p>
-              </div>
-              <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                {job.bullets.map((b) => (
-                  <li key={b}>{b}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </SheetSection>
       <SheetSection title="Education & Certifications">
-        <p>{PROFILE.education}</p>
-        {certs.map((c) => (
-          <p key={c.id}>
-            {c.title} — {c.issuer}
-          </p>
-        ))}
+        {certs.length === 0 ? (
+          <p className="text-paper-muted">Connect live credentials to populate this section.</p>
+        ) : (
+          certs.map((c) => (
+            <p key={c.id}>
+              {c.title} — {c.issuer}
+            </p>
+          ))
+        )}
       </SheetSection>
     </article>
   );

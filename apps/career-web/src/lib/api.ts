@@ -87,11 +87,57 @@ export type JobPreviewResponse = {
   };
 };
 
+export type ClaimItem = {
+  claim_id: string;
+  canonical_text: string;
+  domain?: string | null;
+  evidence_status?: string;
+  created_at?: string;
+};
+
+export type ArtifactItem = {
+  artifact_id: string;
+  queue_id?: string | null;
+  artifact_type: string;
+  version_no?: number;
+  title?: string | null;
+  content_sha256?: string | null;
+  print_audit_status?: string | null;
+  ats_score?: number | null;
+  is_synthetic?: boolean;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type LinkedInSectionState = {
+  current_text: string;
+  draft_text: string;
+  updated_at?: string | null;
+};
+
+export type LinkedInResponse = {
+  sections: Record<"headline" | "about" | "experience", LinkedInSectionState>;
+  persisted: boolean;
+  human_submit_required: boolean;
+};
+
 export const api = {
   health: () => apiFetch<HealthResponse>("/healthz"),
   syncStatus: () => apiFetch<SyncStatusResponse>("/v1/system/sync-status"),
   previewJobUrl: (payload: { url?: string; jd_text?: string }) =>
     apiFetch<JobPreviewResponse>("/v1/jobs/preview-url", { method: "POST", body: JSON.stringify(payload) }),
+  listClaims: (limit = 100) => apiFetch<{ items: ClaimItem[]; total: number }>(`/v1/claims?limit=${limit}`),
+  listArtifacts: (type?: string, limit = 100) => {
+    const qs = new URLSearchParams({ limit: String(limit) });
+    if (type) qs.set("type", type);
+    return apiFetch<{ items: ArtifactItem[]; total: number }>(`/v1/artifacts?${qs.toString()}`);
+  },
+  getLinkedIn: () => apiFetch<LinkedInResponse>("/v1/linkedin"),
+  saveLinkedIn: (section: "headline" | "about" | "experience", payload: { current_text: string; draft_text: string }) =>
+    apiFetch<{ section: LinkedInSectionState & { section_key: string }; human_submit_required: boolean }>(
+      `/v1/linkedin/${encodeURIComponent(section)}`,
+      { method: "PUT", body: JSON.stringify({ ...payload, human_submit_required: true }) },
+    ),
   listQueue: (params?: { state?: string; limit?: number }) => {
     const qs = new URLSearchParams();
     if (params?.state) qs.set("state", params.state);
