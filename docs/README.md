@@ -20,3 +20,9 @@ Welcome to the canonical documentation hub for **Career Tally** (public engine, 
 - [Historical Start-Here Index](./00-start-here/README.md)
 - [Hosting Guides](./hosting/LINUX_UNRAID.md) | [macOS](./hosting/MACOS.md) | [Windows / WSL2](./hosting/WINDOWS_WSL2.md)
 - [Architecture Decision Records](./adr/README.md)
+
+## Recent Updates — Stage C / PR `#44` (`feat/stage-c-live-postgres-views`)
+- **Live PostgreSQL Views & Endpoints:** Added Stage C endpoints for resumes, applications, ingest previews, and LinkedIn builder routes (`apps/career-api`, `apps/career-web`) with `13/13` Node endpoint tests and `7/7` deterministic golden fixture checks (`tests/test_ct_golden_7.py`).
+- **Migration Ordering (`0010`):** Staged `migrations/0010_linkedin_builder.sql` cleanly after applied `0009` (`app.career_artifact_embedding_sidecar`). Production keeps automatic migrations disabled.
+- **Embeddings & Notices:** Added `scripts/backfill_artifact_embeddings.py` (`--dry-run` default, sidecar-only) and full MIT License attribution in `THIRD_PARTY_NOTICES.md`.
+- **Safety Invariants:** `GR-04` human-submit gate, append-only history triggers, and `secret_guard.py` (`EXPOSURES=0`) remain enforced.
