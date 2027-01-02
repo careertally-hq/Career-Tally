@@ -17,6 +17,7 @@ import {
   validateSearchProfile
 } from './contracts.mjs';
 import { checkPostgresHealth, withTenantTransaction } from './db.mjs';
+import { previewJobPosting } from './job-preview.mjs';
 import { checkRedisHealth } from './redis.mjs';
 import { deriveCompanyName, normalizeJobUrl, parseImportInput } from './url-import.mjs';
 
@@ -702,6 +703,7 @@ export function createCareerApiRouter({
   litellmBaseUrl = process.env.LITELLM_BASE_URL || '',
   litellmApiKey = process.env.LITELLM_API_KEY || '',
   noderedBaseUrl = process.env.NODERED_BASE_URL || '',
+  obscuraBaseUrl = process.env.OBSCURA_BASE_URL || '',
   fetchImpl = globalThis.fetch
 }) {
   return Object.freeze({
@@ -913,6 +915,165 @@ export function createCareerApiRouter({
             }
           };
         }
+        // GET /v1/claims (tenant-scoped verified evidence ledger read for /ingest & /linkedin)
+        if (method === 'GET' && path === '/v1/claims') {
+          const limit = parseLimit(searchParams, 100, 300);
+          if (limit === null) return fail(400, 'INVALID_LIMIT');
+          return await withTenantTx(pool, tenantId, async (client) => {
+            let rows = [];
+            try {
+              await client.query('SAVEPOINT sp_claims_list');
+              const res = await client.query(
+                `SELECT claim_id, canonical_text, domain, evidence_status, created_at
+                 FROM claim
+                 WHERE evidence_status IN ('verified', 'approved', 'confirmed')
+                 ORDER BY created_at DESC
+                 LIMIT $1`,
+                [limit]
+              );
+              rows = res.rows;
+              await client.query('RELEASE SAVEPOINT sp_claims_list');
+            } catch {
+              await client.query('ROLLBACK TO SAVEPOINT sp_claims_list').catch(() => {});
+              await client.query('RELEASE SAVEPOINT sp_claims_list').catch(() => {});
+            }
+            return {
+              status: 200,
+              body: {
+                items: rows,
+                total: rows.length,
+                human_submit_required: HUMAN_SUBMIT_REQUIRED
+              }
+            };
+          });
+        }
+
+        // GET /v1/artifacts (tenant-scoped career_artifact list for /resumes)
+        if (method === 'GET' && path === '/v1/artifacts') {
+          const limit = parseLimit(searchParams, 100, 200);
+          if (limit === null) return fail(400, 'INVALID_LIMIT');
+          const artifactType = searchParams.get('type');
+          if (artifactType && !ARTIFACT_TYPES.includes(artifactType)) {
+            return fail(400, 'INVALID_ARTIFACT_TYPE');
+          }
+          return await withTenantTx(pool, tenantId, async (client) => {
+            let rows = [];
+            try {
+              await client.query('SAVEPOINT sp_artifacts_list');
+              const res = artifactType
+                ? await client.query(
+                    `SELECT artifact_id, queue_id, artifact_type, version_no, title, content_sha256,
+                            print_audit_status, ats_score, is_synthetic, created_at, updated_at
+                     FROM app.career_artifact
+                     WHERE artifact_type = $1
+                     ORDER BY created_at DESC
+                     LIMIT $2`,
+                    [artifactType, limit]
+                  )
+                : await client.query(
+                    `SELECT artifact_id, queue_id, artifact_type, version_no, title, content_sha256,
+                            print_audit_status, ats_score, is_synthetic, created_at, updated_at
+                     FROM app.career_artifact
+                     ORDER BY created_at DESC
+                     LIMIT $1`,
+                    [limit]
+                  );
+              rows = res.rows;
+              await client.query('RELEASE SAVEPOINT sp_artifacts_list');
+            } catch {
+              await client.query('ROLLBACK TO SAVEPOINT sp_artifacts_list').catch(() => {});
+              await client.query('RELEASE SAVEPOINT sp_artifacts_list').catch(() => {});
+            }
+            return {
+              status: 200,
+              body: {
+                items: rows,
+                total: rows.length,
+                human_submit_required: HUMAN_SUBMIT_REQUIRED
+              }
+            };
+          });
+        }
+
+        // GET /v1/linkedin (per-tenant headline/about/experience sections)
+        if (method === 'GET' && path === '/v1/linkedin') {
+          return await withTenantTx(pool, tenantId, async (client) => {
+            const sections = {
+              headline: { current_text: '', draft_text: '', updated_at: null },
+              about: { current_text: '', draft_text: '', updated_at: null },
+              experience: { current_text: '', draft_text: '', updated_at: null }
+            };
+            let persisted = true;
+            try {
+              await client.query('SAVEPOINT sp_linkedin_get');
+              const res = await client.query(
+                `SELECT section_key, current_text, draft_text, updated_at
+                 FROM app.linkedin_section`
+              );
+              for (const row of res.rows) {
+                if (sections[row.section_key]) {
+                  sections[row.section_key] = {
+                    current_text: row.current_text ?? '',
+                    draft_text: row.draft_text ?? '',
+                    updated_at: row.updated_at ?? null
+                  };
+                }
+              }
+              await client.query('RELEASE SAVEPOINT sp_linkedin_get');
+            } catch {
+              await client.query('ROLLBACK TO SAVEPOINT sp_linkedin_get').catch(() => {});
+              await client.query('RELEASE SAVEPOINT sp_linkedin_get').catch(() => {});
+              persisted = false;
+            }
+            return {
+              status: 200,
+              body: {
+                sections,
+                persisted,
+                human_submit_required: HUMAN_SUBMIT_REQUIRED
+              }
+            };
+          });
+        }
+
+        // PUT /v1/linkedin/:section (upsert tenant headline/about/experience)
+        if (method === 'PUT' && /^\/v1\/linkedin\/[^/]+$/.test(path)) {
+          const sectionKey = decodeURIComponent(path.split('/')[3]);
+          if (!['headline', 'about', 'experience'].includes(sectionKey)) {
+            return fail(400, 'INVALID_LINKEDIN_SECTION');
+          }
+          if (!isPlainObject(body)) {
+            return fail(400, 'INVALID_BODY');
+          }
+          if (body.human_submit_required === false) {
+            return fail(422, 'GR04_VIOLATION');
+          }
+          const currentText = typeof body.current_text === 'string' ? body.current_text : '';
+          const draftText = typeof body.draft_text === 'string' ? body.draft_text : '';
+          if (currentText.length > 10_000 || draftText.length > 10_000) {
+            return fail(400, 'TEXT_TOO_LONG');
+          }
+          return await withTenantTx(pool, tenantId, async (client) => {
+            const res = await client.query(
+              `INSERT INTO app.linkedin_section (tenant_id, section_key, current_text, draft_text, updated_at)
+               VALUES ($1, $2, $3, $4, now())
+               ON CONFLICT (tenant_id, section_key) DO UPDATE
+               SET current_text = EXCLUDED.current_text,
+                   draft_text = EXCLUDED.draft_text,
+                   updated_at = now()
+               RETURNING section_key, current_text, draft_text, updated_at`,
+              [tenantId, sectionKey, currentText, draftText]
+            );
+            return {
+              status: 200,
+              body: {
+                section: res.rows[0],
+                human_submit_required: HUMAN_SUBMIT_REQUIRED
+              }
+            };
+          });
+        }
+
         // GET /v1/claims/:id
         if (method === 'GET' && /^\/v1\/claims\/[^/]+$/.test(path)) {
           const claimId = decodeURIComponent(path.slice('/v1/claims/'.length));
@@ -1711,6 +1872,31 @@ export function createCareerApiRouter({
                 human_submit_required: HUMAN_SUBMIT_REQUIRED
               }
             };
+          });
+        }
+
+        // POST /v1/jobs/preview-url (read-only Obscura + ct-private metadata extraction; GR-04 intact)
+        if (method === 'POST' && path === '/v1/jobs/preview-url') {
+          if (!isPlainObject(body)) {
+            return fail(400, 'INVALID_BODY');
+          }
+          const url = typeof body.url === 'string' ? body.url.trim() : '';
+          const jdText = typeof body.jd_text === 'string' ? body.jd_text.trim() : '';
+          if (!url && !jdText) {
+            return fail(400, 'INPUT_REQUIRED', {
+              message: 'Provide either url or jd_text to preview job metadata.'
+            });
+          }
+          if (jdText.length > 50_000) {
+            return fail(400, 'JD_TOO_LARGE');
+          }
+          return await previewJobPosting({
+            url,
+            jdText,
+            obscuraBaseUrl,
+            litellmBaseUrl,
+            litellmApiKey,
+            fetchImpl
           });
         }
 

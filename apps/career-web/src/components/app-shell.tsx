@@ -366,7 +366,18 @@ function SystemStatus({ open, onOpenChange }: { open: boolean; onOpenChange: (op
           <p className="telemetry-label mb-2">Connections</p>
           <div className="divide-y rounded-lg border bg-card">
             <StatusRow label="Workspace data">
-              <Pill tone="warning">Sample data</Pill>
+              {(() => {
+                const pgLive = hasToken && syncData?.postgres?.status === "ok";
+                const p = typeof window !== "undefined" ? window.location.pathname : "";
+                const onCoreLiveRoute = ["/ingest", "/applications", "/resumes", "/linkedin"].includes(p);
+                if (pgLive && onCoreLiveRoute) {
+                  return <Pill tone="success">LIVE</Pill>;
+                }
+                if (pgLive) {
+                  return <Pill tone="warning">PARTIAL LIVE</Pill>;
+                }
+                return <Pill tone="warning">SAMPLE DATA</Pill>;
+              })()}
             </StatusRow>
             <StatusRow label="Career API">
               {apiState === "ok" ? (

@@ -42,7 +42,7 @@ export function RouterProvider({ children }: { children: React.ReactNode }) {
 
   const navigate = useMemo(
     () => (opts: NavigateOpts) => {
-      const targetPath = opts.to ?? window.location.pathname;
+      const targetPath = !opts.to || opts.to === "." ? window.location.pathname : opts.to;
       const cur = parseLocation();
       const url = buildUrl(targetPath, opts.search, cur.search);
       if (opts.replace) window.history.replaceState({}, "", url);
@@ -92,10 +92,11 @@ type LinkProps = Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
 
 export function Link({ to, search, replace, activeProps, activeOptions, onClick, className, ...rest }: LinkProps) {
   const { location, navigate } = useRouterCtx();
-  const href = buildUrl(to, search, location.search);
+  const targetTo = !to || to === "." ? location.pathname : to;
+  const href = buildUrl(targetTo, search, location.search);
   const isActive = activeOptions?.exact
-    ? location.pathname === to
-    : location.pathname === to || (to !== "/" && location.pathname.startsWith(to));
+    ? location.pathname === targetTo
+    : location.pathname === targetTo || (targetTo !== "/" && location.pathname.startsWith(targetTo));
   const mergedClass = [className, isActive ? activeProps?.className : undefined].filter(Boolean).join(" ") || undefined;
 
   return (
@@ -107,7 +108,7 @@ export function Link({ to, search, replace, activeProps, activeOptions, onClick,
         onClick?.(e);
         if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
         e.preventDefault();
-        navigate({ to, search, replace });
+        navigate({ to: targetTo, search, replace });
       }}
     />
   );

@@ -1,6 +1,7 @@
 import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink, FileText, KanbanSquare, Lock, Mail, ShieldCheck, Table as TableIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { PageHeader, Pill, ScoreBadge, StageBadge } from "@/components/telemetry";
@@ -12,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { api, getToken } from "@/lib/api";
 import { pageHead } from "@/lib/career/head";
 import { fmtDate, fmtK, gateComplete, missingGates, requiresGate, stageIndex } from "@/lib/career/logic";
 import { mergeSearch, pickStrings } from "@/lib/career/search";
@@ -46,12 +48,85 @@ function isStage(v: string | undefined): v is Stage {
   return STAGES.some((s) => s === v);
 }
 
+const STATE_TO_STAGE: Record<string, Stage> = {
+  audited: "Tailoring",
+  queued_for_apply: "Human Review",
+  apply_prepped: "Human Review",
+  target_company_learning: "Tailoring",
+  submitted: "Submitted",
+  interview: "Interview",
+  skipped: "Archived",
+};
+
+const STAGE_TO_STATE: Record<Stage, string> = {
+  Tailoring: "audited",
+  "Human Review": "queued_for_apply",
+  Submitted: "submitted",
+  Interview: "interview",
+  Offer: "interview",
+  Archived: "skipped",
+};
+
+function mapQueueRow(raw: Record<string, unknown>): Application {
+  const id = String(raw.queue_id ?? raw.id ?? "");
+  const qState = String(raw.queue_state ?? "audited").toLowerCase();
+  const stage = STATE_TO_STAGE[qState] ?? "Tailoring";
+  const wmRaw = String(raw.work_mode ?? "Remote").toLowerCase();
+  const mode = wmRaw === "hybrid" ? "Hybrid" : wmRaw === "onsite" ? "Onsite" : "Remote";
+  const dateStr = String(raw.created_at ?? raw.updated_at ?? "").slice(0, 10) || "—";
+  return {
+    id,
+    company: String(raw.company_name ?? raw.employer_name ?? "Unknown Company"),
+    role: String(raw.role_title ?? raw.advertised_title ?? "Opportunity"),
+    mode,
+    location: String(raw.location_text ?? (mode === "Remote" ? "Remote" : "—")),
+    travel: 0,
+    salaryMin: 0,
+    salaryMax: 0,
+    stage,
+    peakStage: stage,
+    ats: typeof raw.fit_score === "number" ? Math.round(raw.fit_score) : Number(raw.fit_score) || 0,
+    dateIngested: dateStr,
+    url: String(raw.posting_url ?? ""),
+    jdNotes: raw.is_synthetic ? "Synthetic test record" : "",
+    skills: [],
+    gate: { resume: false, cover: false, metrics: false },
+    resumeId: "",
+    coverId: "",
+    followUpDue: null,
+    timeline: [],
+  };
+}
+
 function Applications() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const applications = useCareer((s) => s.applications);
+  const demoApps = useCareer((s) => s.applications);
   const move = useCareer((s) => s.move);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const isLive = Boolean(getToken());
+  const [liveApps, setLiveApps] = useState<Application[]>([]);
+  const [loading, setLoading] = useState(isLive);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const loadLiveQueue = () => {
+    if (!isLive) return;
+    setLoading(true);
+    setLoadError(null);
+    api.listQueue({ limit: 100 })
+      .then((res) => {
+        const rows = (res.items ?? res.queue ?? []) as Record<string, unknown>[];
+        setLiveApps(rows.map(mapQueueRow));
+      })
+      .catch((err) => setLoadError(err instanceof Error ? err.message : "Failed to load queue."))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    if (isLive) loadLiveQueue();
+  }, [isLive]);
+
+  const applications = isLive ? liveApps : demoApps;
 
   const setSearch = (patch: Partial<Record<(typeof KEYS)[number], string | undefined>>) =>
     void navigate({ to: ".", search: (prev) => mergeSearch(prev, patch), replace: true });
@@ -76,6 +151,26 @@ function Applications() {
   const attemptMove = (id: string, to: Stage) => {
     const app = applications.find((a) => a.id === id);
     if (!app || app.stage === to) return;
+    if (isLive) {
+      const toState = STAGE_TO_STATE[to] ?? "audited";
+      api.transitionQueue(id, {
+        to_state: toState,
+        actor: "human_ui",
+        human_confirmed: false,
+        human_submit_required: true,
+      })
+        .then(() => {
+          toast.success(`${app.company} moved to ${to}`);
+          loadLiveQueue();
+        })
+        .catch((err) => {
+          toast.warning("Human approval gate (GR-04)", {
+            description: err instanceof Error ? err.message : `Transition to ${to} blocked.`,
+          });
+          setSearch({ app: id });
+        });
+      return;
+    }
     const result = move(id, to);
     if (result.ok) {
       toast.success(`${app.company} moved to ${to}`);

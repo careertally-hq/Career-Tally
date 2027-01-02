@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, CheckCircle2, CircleDashed, Sparkles } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Meter, PageHeader, Panel, Pill, scoreTone } from "@/components/telemetry";
@@ -9,11 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { api, getToken } from "@/lib/api";
 import { pageHead } from "@/lib/career/head";
 import { analyzeJD, type RequirementStatus } from "@/lib/career/logic";
 import { useCareer } from "@/lib/career/store";
-import { WORK_MODES, type WorkMode } from "@/lib/career/types";
-import { SAMPLE_POSTING } from "@/data/mockData";
+import { WORK_MODES, type EvidenceAtom, type WorkMode } from "@/lib/career/types";
 
 export const Route = createFileRoute("/ingest")({
   head: () =>
@@ -33,8 +33,35 @@ const STATUS_META: Record<RequirementStatus, { tone: "success" | "warning" | "da
 function Ingest() {
   const navigate = useNavigate();
   const skills = useCareer((s) => s.skills);
-  const atoms = useCareer((s) => s.atoms);
+  const demoAtoms = useCareer((s) => s.atoms);
   const ingest = useCareer((s) => s.ingest);
+  const isLive = Boolean(getToken());
+  const [liveAtoms, setLiveAtoms] = useState<EvidenceAtom[]>([]);
+
+  useEffect(() => {
+    if (!isLive) return;
+    let cancelled = false;
+    api.listClaims(100)
+      .then((res) => {
+        if (cancelled) return;
+        const mapped: EvidenceAtom[] = (res.items ?? []).map((c) => ({
+          id: c.claim_id,
+          category: c.domain ?? "general",
+          text: c.canonical_text,
+          metric: "",
+          verified: true,
+        }));
+        setLiveAtoms(mapped);
+      })
+      .catch(() => {
+        if (!cancelled) setLiveAtoms([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLive]);
+
+  const atoms = isLive ? liveAtoms : demoAtoms;
 
   const [url, setUrl] = useState("");
   const [jd, setJd] = useState("");
@@ -46,6 +73,50 @@ function Ingest() {
   const [location, setLocation] = useState("");
   const [travel, setTravel] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [extracting, setExtracting] = useState(false);
+  const [previewNotice, setPreviewNotice] = useState<string | null>(null);
+  const [jdExpanded, setJdExpanded] = useState(false);
+
+  const previewFromUrl = async () => {
+    if (!url.trim() && !jd.trim()) {
+      setError("Paste a Job URL or Job Description first.");
+      return;
+    }
+    setError(null);
+    setPreviewNotice(null);
+    setExtracting(true);
+    try {
+      const res = await api.previewJobUrl({ url: url.trim() || undefined, jd_text: jd.trim() || undefined });
+      if (res.status === "blocked" || res.status === "expired") {
+        setJdExpanded(true);
+        setPreviewNotice(
+          res.message ||
+            (res.status === "expired"
+              ? "This posting appears closed or expired. Paste a fallback JD if you have one."
+              : "Posting is gated by CAPTCHA or 2FA. Refresh manually or paste JD text."),
+        );
+        toast.warning(res.status === "expired" ? "Posting closed or expired" : "Manual session refresh required");
+        return;
+      }
+      const ex = res.extracted;
+      if (ex) {
+        if (ex.company) setCompany(ex.company);
+        if (ex.role_title) setRole(ex.role_title);
+        if (ex.location) setLocation(ex.location);
+        if (ex.work_mode) setMode(ex.work_mode);
+        if (ex.salary_min) setSalaryMin(String(ex.salary_min));
+        if (ex.salary_max) setSalaryMax(String(ex.salary_max));
+        if (Number.isFinite(ex.travel_pct)) setTravel(String(ex.travel_pct));
+        if (ex.jd_text && !jd.trim()) setJd(ex.jd_text);
+        if (res.normalized_url) setUrl(res.normalized_url);
+        toast.success("Job metadata extracted", { description: `Source: ${res.source ?? "preview-url"}` });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to extract job metadata.");
+    } finally {
+      setExtracting(false);
+    }
+  };
 
   const alignment = useMemo(() => analyzeJD(jd, skills, atoms), [jd, skills, atoms]);
   const counts = {
@@ -54,26 +125,44 @@ function Ingest() {
     gap: alignment.requirements.filter((r) => r.status === "gap").length,
   };
 
-  const loadSample = () => {
-    setUrl(SAMPLE_POSTING.url);
-    setJd(SAMPLE_POSTING.jd);
-    setCompany(SAMPLE_POSTING.company);
-    setRole(SAMPLE_POSTING.role);
-    setSalaryMin(SAMPLE_POSTING.salaryMin);
-    setSalaryMax(SAMPLE_POSTING.salaryMax);
-    setMode(SAMPLE_POSTING.mode);
-    setLocation(SAMPLE_POSTING.location);
-    setTravel(SAMPLE_POSTING.travel);
+  const loadSample = async () => {
+    if (isLive) return;
+    const mod = await import("@/data/mockData");
+    const sp = mod.SAMPLE_POSTING;
+    setUrl(sp.url);
+    setJd(sp.jd);
+    setCompany(sp.company);
+    setRole(sp.role);
+    setSalaryMin(sp.salaryMin);
+    setSalaryMax(sp.salaryMax);
+    setMode(sp.mode);
+    setLocation(sp.location);
+    setTravel(sp.travel);
     setError(null);
   };
 
-  const generate = () => {
+  const generate = async () => {
     const min = Number(salaryMin) || 0;
     const max = Number(salaryMax) || min;
     if (!company.trim() || !role.trim()) return setError("Company and Role Title are required.");
     if (jd.trim().length < 40) return setError("Paste the job description so requirements can be extracted.");
     if (max < min) return setError("Compensation maximum is lower than the minimum.");
     setError(null);
+    if (isLive) {
+      try {
+        const res = await api.importQueue({
+          url: url.trim() || undefined,
+          raw_text: `${role.trim()} @ ${company.trim()}\n${jd.trim()}`,
+          human_submit_required: true,
+        }) as { imported?: Array<{ queue_id?: string }>; items?: Array<{ queue_id?: string }> };
+        const realId = res?.imported?.[0]?.queue_id ?? res?.items?.[0]?.queue_id ?? "";
+        toast.success("Job saved to career-postgres", { description: "Awaiting human review (GR-04)." });
+        void navigate({ to: "/applications", search: realId ? { app: realId } : {} });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to save job to career-api.");
+      }
+      return;
+    }
     const id = ingest(
       {
         company: company.trim(),
@@ -99,9 +188,16 @@ function Ingest() {
         title="Add Job"
         description="Capture a posting, see which requirements your verified evidence covers, then generate a packet for review."
         actions={
-          <Button variant="outline" size="sm" onClick={loadSample}>
-            Load sample posting
-          </Button>
+          <div className="flex items-center gap-2">
+            <Pill tone={isLive ? "success" : "warning"}>
+              {isLive ? "LIVE · career-postgres" : "SAMPLE DATA"}
+            </Pill>
+            {!isLive ? (
+              <Button variant="outline" size="sm" onClick={() => void loadSample()}>
+                Load sample posting
+              </Button>
+            ) : null}
+          </div>
         }
       />
 
@@ -110,18 +206,37 @@ function Ingest() {
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="url">Job URL</Label>
-              <Input id="url" type="url" placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} className="font-mono text-xs" />
+              <div className="flex gap-2">
+                <Input id="url" type="url" placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} className="font-mono text-xs" />
+                <Button type="button" variant="outline" size="sm" onClick={() => void previewFromUrl()} disabled={extracting} className="shrink-0">
+                  {extracting ? "Extracting..." : "Auto-extract"}
+                </Button>
+              </div>
+              {previewNotice ? (
+                <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning-foreground">{previewNotice}</p>
+              ) : null}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="jd">Job Description</Label>
-              <Textarea
-                id="jd"
-                placeholder="Paste the full job description here…"
-                value={jd}
-                onChange={(e) => setJd(e.target.value)}
-                className="min-h-64 text-sm leading-relaxed"
-              />
-              <p className="font-mono text-[11px] text-muted-foreground">{jd.length.toLocaleString("en-US")} chars</p>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="jd">Job Description (Fallback)</Label>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setJdExpanded((v) => !v)} className="h-7 px-2 text-xs">
+                  {jdExpanded ? "Collapse" : "Expand fallback JD"}
+                </Button>
+              </div>
+              {jdExpanded || jd.length > 0 ? (
+                <>
+                  <Textarea
+                    id="jd"
+                    placeholder="Paste the full job description here if URL auto-extract is blocked or expired…"
+                    value={jd}
+                    onChange={(e) => setJd(e.target.value)}
+                    className="min-h-64 text-sm leading-relaxed"
+                  />
+                  <p className="font-mono text-[11px] text-muted-foreground">{jd.length.toLocaleString("en-US")} chars</p>
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground">Optional fallback — auto-expands if the URL is blocked or expired.</p>
+              )}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
